@@ -29,7 +29,7 @@ import { CSS } from "@dnd-kit/utilities";
 import "@fontsource-variable/geist";
 import "./style.css";
 import { load } from "./api.ts";
-import type { Catalog, Subject } from "./grades.ts";
+import { hasGrade, type Catalog, type Subject } from "./grades.ts";
 import { StateProvider, useDashboard, yearsFor } from "./state.tsx";
 import { CalculatorPanel, formatMean } from "./calculator.tsx";
 import { Button } from "@/components/ui/button";
@@ -222,6 +222,15 @@ function SubjectCard({
   const data = state.data.subjects[subject.code];
   const mean = data?.mean;
   const stale = mean && mean.revision !== data.revision;
+  const assessments = [...subject.exams, ...subject.assignments];
+  const approved = mean && !stale && mean.value >= 6;
+  const atRisk =
+    mean &&
+    !stale &&
+    mean.value < 6 &&
+    assessments.filter((assessment) => hasGrade(data.grades, assessment.name))
+      .length >
+      assessments.length / 2;
   const {
     attributes,
     listeners,
@@ -268,9 +277,9 @@ function SubjectCard({
           <span className="mean-number">
             {mean ? formatMean(mean.value) : "—"}
           </span>
-          {stale && (
-            <span className="stale whitespace-nowrap">Desatualizada</span>
-          )}
+          {stale && <span className="mean-badge stale">Desatualizada</span>}
+          {approved && <span className="mean-badge approved">Aprovado</span>}
+          {atRisk && <span className="mean-badge at-risk">Em risco</span>}
         </span>
         <ChevronRight className="card-arrow size-4 text-muted-foreground" />
       </button>

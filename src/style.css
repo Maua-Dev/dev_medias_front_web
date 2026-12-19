@@ -242,10 +242,24 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.015em;
 }
-.stale {
-  color: var(--signal);
+.mean-badge {
+  border-radius: 9999px;
+  padding: 0.15rem 0.5rem;
   font-size: 0.75rem;
   font-weight: 500;
+  white-space: nowrap;
+}
+.mean-badge.stale {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.mean-badge.approved {
+  color: oklch(37% 0.1 145);
+  background: oklch(93% 0.045 145);
+}
+.mean-badge.at-risk {
+  color: var(--destructive);
+  background: oklch(93% 0.045 29);
 }
 .card-arrow {
   position: absolute;

@@ -306,3 +306,61 @@ test("reordena matérias pelo teclado e restaura ordem personalizada", async ({
     "Reordenar Programação (PRO)",
   );
 });
+
+test("indica aprovação e risco conforme média e avaliações preenchidas", async ({
+  page,
+}) => {
+  await page.route("**/allSubjects.json", (route) =>
+    route.fulfill({
+      json: {
+        ...subjects,
+        MAT: {
+          ...subjects.MAT,
+          examWeight: 50,
+          assignmentWeight: 50,
+          exams: ["P1", "P2"].map((name) => ({ name, weight: 1 })),
+          assignments: ["T1", "T2"].map((name) => ({ name, weight: 1 })),
+        },
+      },
+    }),
+  );
+  let media = 4;
+  await page.route("**/calculate-mean", (route) =>
+    route.fulfill({ json: { media } }),
+  );
+  await page.reload();
+  const card = page.getByRole("button", { name: /MAT Matemática/ });
+  await expect(card).not.toContainText(/Aprovado|Em risco/);
+  await card.click();
+  await page.getByRole("spinbutton", { name: "P1" }).fill("8");
+  await page.getByRole("spinbutton", { name: "P2" }).fill("8");
+  await page.getByRole("button", { name: "Calcular média" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "4,00",
+  );
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).not.toContainText(/Aprovado|Em risco/);
+  await card.click();
+  await page.getByRole("spinbutton", { name: "T1" }).fill("0");
+  await page.getByRole("button", { name: "Calcular média" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "4,00",
+  );
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("Em risco");
+  await card.click();
+  await page.getByRole("spinbutton", { name: "T2" }).fill("8");
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("Desatualizada");
+  await expect(card).not.toContainText(/Aprovado|Em risco/);
+  media = 6;
+  await card.click();
+  await page.getByRole("button", { name: "Calcular média" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "6,00",
+  );
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("Aprovado");
+  await page.reload();
+  await expect(card).toContainText("Aprovado");
+});
