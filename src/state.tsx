@@ -3,11 +3,13 @@ import {
   useContext,
   useLayoutEffect,
   useReducer,
+  useRef,
   type Dispatch,
   type ReactNode,
 } from "react";
 import { z } from "zod";
-import type { Catalog } from "./grades.ts";
+import { hasGrade, type Catalog, type Grades, type Subject } from "./grades.ts";
+import { calculate, type Calculation } from "./api.ts";
 
 const storageKey = "devmedias:v1";
 const subjectDataSchema = z.object({
@@ -29,6 +31,7 @@ type State = {
   epoch: number;
   persist: boolean;
   completed: Record<string, number>;
+  meanErrors: Record<string, string | undefined>;
 };
 type Action =
   | { type: "context"; course: string; year: number }
@@ -39,7 +42,7 @@ type Action =
   | {
       type: "mean";
       code: string;
-      value: number;
+      result: { value: number } | { error: string };
       revision: number;
       epoch: number;
       request: number;
@@ -101,7 +104,7 @@ function restore(catalog: Catalog): State {
   } catch {
     // Storage may be unavailable or malformed.
   }
-  return { data, epoch: 0, persist: false, completed: {} };
+  return { data, epoch: 0, persist: false, completed: {}, meanErrors: {} };
 }
 export const emptySubjectData = { grades: {}, revision: 0 };
 function reducer(state: State, action: Action, catalog: Catalog): State {
@@ -113,6 +116,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
         epoch: state.epoch + 1,
         persist: false,
         completed: {},
+        meanErrors: {},
       };
     case "context":
       return {
@@ -155,6 +159,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
       return {
         ...state,
         persist: true,
+        meanErrors: { ...state.meanErrors, [action.code]: undefined },
         data: {
           ...data,
           subjects: {
@@ -169,23 +174,35 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
       };
     }
     case "mean": {
+      const subjectData = data.subjects[action.code] ?? emptySubjectData;
       if (
         action.epoch !== state.epoch ||
+        action.revision !== subjectData.revision ||
         action.request <= (state.completed[action.code] ?? 0)
       )
         return state;
-      const subjectData = data.subjects[action.code] ?? emptySubjectData;
+      if ("error" in action.result) {
+        return {
+          ...state,
+          completed: { ...state.completed, [action.code]: action.request },
+          meanErrors: {
+            ...state.meanErrors,
+            [action.code]: action.result.error,
+          },
+        };
+      }
       return {
         ...state,
         persist: true,
         completed: { ...state.completed, [action.code]: action.request },
+        meanErrors: { ...state.meanErrors, [action.code]: undefined },
         data: {
           ...data,
           subjects: {
             ...data.subjects,
             [action.code]: {
               ...subjectData,
-              mean: { value: action.value, revision: action.revision },
+              mean: { value: action.result.value, revision: action.revision },
             },
           },
         },
@@ -197,6 +214,8 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
 const StateContext = createContext<{
   state: State;
   dispatch: Dispatch<Action>;
+  updateGrade: (subject: Subject, name: string, value: string) => void;
+  calculateMean: (subject: Subject) => Promise<Calculation>;
 } | null>(null);
 export function StateProvider({
   catalog,
@@ -210,6 +229,111 @@ export function StateProvider({
     catalog,
     restore,
   );
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const requests = useRef(
+    new Map<
+      string,
+      { epoch: number; revision: number; promise: Promise<Calculation> }
+    >(),
+  );
+  const sequence = useRef(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Cancel pending calculations when data is reset.
+  useLayoutEffect(() => {
+    const pending = timers.current;
+    const active = requests.current;
+    return () => {
+      for (const timer of pending.values()) clearTimeout(timer);
+      pending.clear();
+      active.clear();
+    };
+  }, [state.epoch]);
+
+  function clearScheduledMean(code: string) {
+    clearTimeout(timers.current.get(code));
+    timers.current.delete(code);
+  }
+
+  function requestMean(subject: Subject, grades: Grades, revision: number) {
+    clearScheduledMean(subject.code);
+    const epoch = state.epoch;
+    const existing = requests.current.get(subject.code);
+    if (existing?.epoch === epoch && existing.revision === revision)
+      return existing.promise;
+    const request = ++sequence.current;
+    const promise = calculate(subject, grades)
+      .then((answer) => {
+        if ("media" in answer) {
+          dispatch({
+            type: "mean",
+            code: subject.code,
+            epoch,
+            revision,
+            request,
+            result: { value: answer.media },
+          });
+        }
+        return answer;
+      })
+      .catch((error: unknown) => {
+        dispatch({
+          type: "mean",
+          code: subject.code,
+          epoch,
+          revision,
+          request,
+          result: {
+            error:
+              error instanceof Error
+                ? error.message
+                : "Falha ao calcular notas.",
+          },
+        });
+        throw error;
+      })
+      .finally(() => {
+        if (requests.current.get(subject.code)?.promise === promise)
+          requests.current.delete(subject.code);
+      });
+    requests.current.set(subject.code, { epoch, revision, promise });
+    return promise;
+  }
+
+  function updateGrade(subject: Subject, name: string, value: string) {
+    const previous = state.data.subjects[subject.code] ?? emptySubjectData;
+    const grades = { ...previous.grades, [name]: value };
+    const revision = previous.revision + 1;
+    dispatch({ type: "grade", code: subject.code, name, value });
+    clearScheduledMean(subject.code);
+    const assessments = [...subject.exams, ...subject.assignments];
+    const filled = assessments.filter((assessment) =>
+      hasGrade(grades, assessment.name),
+    );
+    if (
+      !filled.length ||
+      filled.some(
+        ({ name }) =>
+          !Number.isFinite(Number(grades[name])) ||
+          Number(grades[name]) < 0 ||
+          Number(grades[name]) > 10,
+      )
+    )
+      return;
+    timers.current.set(
+      subject.code,
+      setTimeout(() => {
+        void requestMean(subject, grades, revision).catch(() => {
+          /* Error is stored by requestMean. */
+        });
+      }, 600),
+    );
+  }
+
+  function calculateMean(subject: Subject) {
+    const { grades, revision } =
+      state.data.subjects[subject.code] ?? emptySubjectData;
+    return requestMean(subject, grades, revision);
+  }
   useLayoutEffect(() => {
     try {
       if (state.persist)
@@ -220,7 +344,9 @@ export function StateProvider({
     }
   }, [state]);
   return (
-    <StateContext.Provider value={{ state, dispatch }}>
+    <StateContext.Provider
+      value={{ state, dispatch, updateGrade, calculateMean }}
+    >
       {children}
     </StateContext.Provider>
   );

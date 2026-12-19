@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-let calculationSequence = 0;
 const formatMean = (value: number) =>
   value.toLocaleString("pt-BR", {
     minimumFractionDigits: 2,
@@ -16,7 +15,7 @@ const formatMean = (value: number) =>
 export { formatMean };
 
 export function CalculatorPanel({ subject }: { subject: Subject }) {
-  const { state, dispatch } = useDashboard();
+  const { state, updateGrade, calculateMean } = useDashboard();
   const subjectData = state.data.subjects[subject.code] ?? emptySubjectData;
   const { grades, revision } = subjectData;
   const [mode, setMode] = useState("mean");
@@ -31,6 +30,10 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
       statusRef.current?.scrollIntoView({ block: "nearest" });
   }, [result, error]);
   const goal = mode === "goal";
+  const mean = "mean" in subjectData ? subjectData.mean : undefined;
+  const currentMean = mean?.revision === revision ? mean.value : undefined;
+  const displayedError =
+    error || (!goal && !busy ? state.meanErrors[subject.code] : undefined);
   const slots = [...subject.exams, ...subject.assignments];
   const filled = slots.filter((g) => hasGrade(grades, g.name)).length;
 
@@ -39,19 +42,10 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
     setBusy(true);
     setError("");
     setResult(undefined);
-    const request = ++calculationSequence;
     try {
-      const answer = await calculate(subject, grades, goal ? target : null);
-      if ("media" in answer) {
-        dispatch({
-          type: "mean",
-          code: subject.code,
-          value: answer.media,
-          revision,
-          epoch: state.epoch,
-          request,
-        });
-      }
+      const answer = goal
+        ? await calculate(subject, grades, target)
+        : await calculateMean(subject);
       setResult(answer);
     } catch (error) {
       setError(
@@ -90,12 +84,7 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
                 placeholder="—"
                 value={grades[slot.name] ?? ""}
                 onChange={(event) => {
-                  dispatch({
-                    type: "grade",
-                    code: subject.code,
-                    name: slot.name,
-                    value: event.target.value,
-                  });
+                  updateGrade(subject, slot.name, event.target.value);
                   setResult(undefined);
                   setError("");
                 }}
@@ -162,7 +151,7 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
                 ? "Sem avaliações cadastradas."
                 : goal
                   ? "Deixe em branco as notas que deseja descobrir."
-                  : "Notas de 0 a 10. Campos vazios contam como zero."}
+                  : "Notas de 0 a 10. Campos vazios contam como zero. A média é atualizada automaticamente."}
             </p>
             <Button
               className="h-11 w-full"
@@ -178,15 +167,15 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
         </Tabs>
       </fieldset>
       <div ref={statusRef} role="status" aria-live="polite">
-        {error && (
+        {displayedError && (
           <p className="rounded-md border border-destructive p-3 text-sm text-destructive">
-            {error}
+            {displayedError}
           </p>
         )}
-        {result && "media" in result && (
+        {!goal && !displayedError && currentMean !== undefined && (
           <div className="result-panel result-mean">
             <span className="text-sm font-medium">Média final</span>
-            <strong className="mean-number">{formatMean(result.media)}</strong>
+            <strong className="mean-number">{formatMean(currentMean)}</strong>
           </div>
         )}
         {result && "suggestions" in result && (

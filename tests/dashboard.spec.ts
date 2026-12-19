@@ -61,16 +61,16 @@ test("personaliza matérias e restaura seleção ao reabrir", async ({ page }) =
 test("restaura contexto, recarrega padrão e compartilha nota zero entre cursos", async ({
   page,
 }) => {
+  await page.route("**/calculate-mean", (route) => {
+    expect(route.request().postData()).toContain('"valor":0.0');
+    return route.fulfill({ json: { media: 0 } });
+  });
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("spinbutton", { name: "P1" }).fill("0");
   await page.getByRole("button", { name: "Fechar" }).click();
   await page.reload();
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("0");
-  await page.route("**/calculate-mean", (route) => {
-    expect(route.request().postData()).toContain('"valor":0.0');
-    return route.fulfill({ json: { media: 0 } });
-  });
   await page.getByRole("button", { name: "Calcular média" }).click();
   await expect(page.getByRole("dialog").getByRole("status")).toContainText(
     "0,00",
@@ -111,8 +111,15 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),
   ).toContainText("7,50");
+  await page.unroute("**/calculate-mean");
+  await page.route("**/calculate-mean", (route) =>
+    route.fulfill({ status: 500 }),
+  );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("spinbutton", { name: "P1" }).fill("8");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "Serviço indisponível",
+  );
   await page.getByRole("button", { name: "Fechar" }).click();
   await page.reload();
   await expect(
@@ -363,4 +370,74 @@ test("indica aprovação e risco conforme média e avaliações preenchidas", as
   await expect(card).toContainText("Aprovado");
   await page.reload();
   await expect(card).toContainText("Aprovado");
+});
+
+test("atualiza automaticamente após editar e identifica reprovação", async ({
+  page,
+}) => {
+  const requests: number[] = [];
+  await page.route("**/calculate-mean", async (route) => {
+    const body = route.request().postDataJSON();
+    const grade = body.provas_que_tenho[0].valor;
+    requests.push(grade);
+    await route.fulfill({ json: { media: grade } });
+  });
+  const card = page.getByRole("button", { name: /MAT Matemática/ });
+  await card.click();
+  const grade = page.getByRole("spinbutton", { name: "P1" });
+  await grade.fill("5");
+  await grade.fill("5.8");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "5,80",
+  );
+  expect(requests).toEqual([5.8]);
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("Reprovado");
+  await expect(card).not.toContainText("Em risco");
+  await card.click();
+  await grade.fill("5.9");
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("5,90");
+  await expect(card).toContainText("Em risco");
+  await expect(card).not.toContainText("Reprovado");
+  await card.click();
+  await grade.fill("6");
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("Aprovado");
+  expect(requests).toEqual([5.8, 5.9, 6]);
+});
+
+test("ignora cálculo automático atrasado após edição mais recente", async ({
+  page,
+}) => {
+  let finishFirst: (() => void) | undefined;
+  await page.route("**/calculate-mean", async (route) => {
+    const value = route.request().postDataJSON().provas_que_tenho[0].valor;
+    if (value === 4) {
+      await new Promise<void>((resolve) => {
+        finishFirst = resolve;
+      });
+    }
+    await route.fulfill({ json: { media: value } });
+  });
+  const card = page.getByRole("button", { name: /MAT Matemática/ });
+  await card.click();
+  const grade = page.getByRole("spinbutton", { name: "P1" });
+  await grade.fill("4");
+  await expect.poll(() => Boolean(finishFirst)).toBe(true);
+  await grade.fill("8");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "8,00",
+  );
+  const response = page.waitForResponse(
+    (response) =>
+      response.url().includes("calculate-mean") &&
+      response.request().postDataJSON().provas_que_tenho[0].valor === 4,
+  );
+  finishFirst?.();
+  await response;
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("8,00");
+  await expect(card).toContainText("Aprovado");
+  await expect(card).not.toContainText("Desatualizada");
 });

@@ -223,14 +223,22 @@ function SubjectCard({
   const mean = data?.mean;
   const stale = mean && mean.revision !== data.revision;
   const assessments = [...subject.exams, ...subject.assignments];
+  const filled = assessments.filter((assessment) =>
+    hasGrade(data?.grades ?? {}, assessment.name),
+  ).length;
   const approved = mean && !stale && mean.value >= 6;
+  const failed =
+    mean &&
+    !stale &&
+    mean.value < 5.9 &&
+    assessments.length > 0 &&
+    filled === assessments.length;
   const atRisk =
     mean &&
     !stale &&
+    !failed &&
     mean.value < 6 &&
-    assessments.filter((assessment) => hasGrade(data.grades, assessment.name))
-      .length >
-      assessments.length / 2;
+    filled > assessments.length / 2;
   const {
     attributes,
     listeners,
@@ -279,6 +287,7 @@ function SubjectCard({
           </span>
           {stale && <span className="mean-badge stale">Desatualizada</span>}
           {approved && <span className="mean-badge approved">Aprovado</span>}
+          {failed && <span className="mean-badge at-risk">Reprovado</span>}
           {atRisk && <span className="mean-badge at-risk">Em risco</span>}
         </span>
         <ChevronRight className="card-arrow size-4 text-muted-foreground" />
