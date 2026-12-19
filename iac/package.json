@@ -1,0 +1,18 @@
+{
+  "name": "devmedias-web-iac",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "aws-cdk": "^2.1149.0",
+    "typescript": "~5.9.0"
+  }
+}

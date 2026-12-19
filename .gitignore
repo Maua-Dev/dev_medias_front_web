@@ -1,0 +1,11 @@
+reference/
+.scratch/
+node_modules/
+dist/
+.env*
+playwright-report/
+test-results/
+.playwright-mcp/
+.hallmark/
+!.env.example
+cdk.out/
