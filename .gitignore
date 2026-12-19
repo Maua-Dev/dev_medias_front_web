@@ -5,4 +5,5 @@ dist/
 .env*
 playwright-report/
 test-results/
+.playwright-mcp/
 .hallmark/
