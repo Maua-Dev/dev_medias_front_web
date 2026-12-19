@@ -1,0 +1,25 @@
+:root {
+  --background: oklch(95% 0.008 55);
+  --foreground: oklch(23% 0.012 38);
+  --card: oklch(98.8% 0.0045 80);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(26% 0.014 40);
+  --primary-foreground: oklch(98% 0.005 70);
+  --secondary: oklch(92% 0.01 55);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(92% 0.009 55);
+  --muted-foreground: oklch(46% 0.014 45);
+  --accent: oklch(91% 0.023 35);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(48% 0.17 29);
+  --border: oklch(85% 0.012 55);
+  --input: oklch(57% 0.014 45);
+  --ring: oklch(51% 0.16 30);
+  --overlay: oklch(23% 0.012 38 / 0.55);
+  --signal: oklch(51% 0.16 30);
+  --radius: 0.5rem;
+  --font-body: "Geist Variable", system-ui, sans-serif;
+  --shadow-stock: 2px 3px 8px oklch(23% 0.012 38 / 0.07);
+}

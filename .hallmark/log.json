@@ -1,0 +1,29 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "coral",
+  "axes": [
+   "light",
+   "grotesk-sans",
+   "warm"
+  ],
+  "hero": "app screen",
+  "nav": "top bar",
+  "footer": "none",
+  "imagery": "live product",
+  "photos": [],
+  "entry": "course and year",
+  "fingerprint": "warm stationery with academic subject cards",
+  "sections": [
+   "filters",
+   "subject cards",
+   "calculator dialog"
+  ],
+  "signature": "subject cards displaying last calculated mean",
+  "waived": [],
+  "prompt": "DevMédias redesign e persistência local",
+  "date": "2026-12-19",
+  "mode": "build"
+ }
+]

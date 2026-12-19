@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { catalog, payload } from "./grades.js";
-import { serialize } from "./api.js";
+import { catalog, payload } from "./grades.ts";
+import { serialize } from "./api.ts";
 
 test("API recebe inteiros como float sem alterar frações", () => {
   assert.equal(
@@ -11,6 +11,7 @@ test("API recebe inteiros como float sem alterar frações", () => {
 });
 
 const subject = {
+  name: "Matemática",
   exams: [
     { name: "P1", weight: 1 },
     { name: "P2", weight: 2 },

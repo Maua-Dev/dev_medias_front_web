@@ -1,0 +1,22 @@
+{
+  "formatter": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "preset": "recommended"
+    }
+  },
+  "files": {
+    "includes": ["src/**", "tests/**", "*.ts", "*.json", "!package-lock.json"]
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
+}
