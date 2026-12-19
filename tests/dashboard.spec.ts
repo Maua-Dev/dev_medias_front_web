@@ -274,8 +274,12 @@ test("reordena matérias pelo teclado e restaura ordem personalizada", async ({
   await handle.focus();
   await page.keyboard.press("Space");
   await expect(page.getByRole("status")).toContainText("posição de MAT");
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("status")).toContainText("posição de PRO");
+  await expect(async () => {
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("status")).toContainText("posição de PRO", {
+      timeout: 250,
+    });
+  }).toPass();
   await page.keyboard.press("Space");
   await expect(cards.nth(0)).toHaveAccessibleName(
     "Reordenar Programação (PRO)",

@@ -159,7 +159,7 @@
   width: 100%;
   height: 2.75rem;
   background: var(--card);
-  border: 1px solid var(--input);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding-inline: 0.65rem 2rem;
   font-size: 1rem;
@@ -205,10 +205,10 @@
   gap: 0.8rem;
   align-items: end;
   text-align: left;
-  min-height: 7.25rem;
+  min-height: 8.5rem;
   height: 100%;
   width: 100%;
-  padding: 1rem 3rem 1rem 3rem;
+  padding: 1rem 3rem 1rem 1rem;
 }
 .subject-link:hover {
   background: var(--accent);
@@ -249,7 +249,7 @@
 }
 .card-arrow {
   position: absolute;
-  right: 1rem;
+  right: 1.2rem;
   bottom: 1.15rem;
 }
 .remove-subject {
@@ -259,8 +259,8 @@
 }
 .drag-subject {
   position: absolute;
-  top: 0.35rem;
-  left: 0.15rem;
+  top: 3.1rem;
+  right: 0.35rem;
   cursor: grab;
   touch-action: none;
 }
