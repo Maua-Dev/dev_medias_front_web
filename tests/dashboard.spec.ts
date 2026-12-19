@@ -234,9 +234,12 @@ test("calcula notas necessárias e mantém cards utilizáveis no celular", async
     375,
   );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
+  await page.setViewportSize({ width: 320, height: 480 });
   await page.getByRole("tab", { name: "Quanto preciso?" }).click();
   await page.getByRole("button", { name: "Calcular notas" }).click();
   await expect(page.getByRole("status")).toContainText("6,00");
+  await expect(page.getByRole("status").getByText("6,00")).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Fechar" })).toBeInViewport();
   await page.getByRole("button", { name: "Fechar" }).click();
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),

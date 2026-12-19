@@ -186,8 +186,9 @@ function AddSubjects({ catalog }: { catalog: Catalog }) {
             setOpen(false);
           }}
         >
-          Adicionar {pending.length}{" "}
-          {pending.length === 1 ? "matéria" : "matérias"}
+          {pending.length === 0
+            ? "Adicionar matérias"
+            : `Adicionar ${pending.length} ${pending.length === 1 ? "matéria" : "matérias"}`}
         </Button>
       </DialogContent>
     </Dialog>
@@ -341,7 +342,7 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
       >
         {active && (
           <DialogContent
-            className="max-h-[90dvh] overflow-y-auto"
+            className="flex max-h-[90dvh] flex-col overflow-hidden"
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               lastOpened.current?.focus();
@@ -351,7 +352,9 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
               <DialogDescription>{active.code}</DialogDescription>
               <DialogTitle>{active.name}</DialogTitle>
             </DialogHeader>
-            <CalculatorPanel key={active.code} subject={active} />
+            <div className="min-h-0 overflow-y-auto -mx-1 px-1 py-1">
+              <CalculatorPanel key={active.code} subject={active} />
+            </div>
           </DialogContent>
         )}
       </Dialog>

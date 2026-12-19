@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Calculator, Target } from "lucide-react";
 import { calculate, type Calculation } from "./api.ts";
 import { hasGrade, type Slot, type Subject } from "./grades.ts";
@@ -24,6 +24,12 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
   const [result, setResult] = useState<Calculation>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const statusRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (result || error)
+      statusRef.current?.scrollIntoView({ block: "nearest" });
+  }, [result, error]);
   const goal = mode === "goal";
   const slots = [...subject.exams, ...subject.assignments];
   const filled = slots.filter((g) => hasGrade(grades, g.name)).length;
@@ -111,12 +117,18 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
             setError("");
           }}
         >
-          <TabsList className="grid h-11 w-full grid-cols-2">
-            <TabsTrigger value="mean" className="text-xs sm:text-sm">
-              <Calculator /> Minha média
+          <TabsList className="grid w-full grid-cols-2 group-data-[orientation=horizontal]/tabs:h-[52px]">
+            <TabsTrigger
+              value="mean"
+              className="px-1 text-xs sm:px-2 sm:text-sm"
+            >
+              <Calculator className="max-[400px]:hidden" /> Minha média
             </TabsTrigger>
-            <TabsTrigger value="goal" className="text-xs sm:text-sm">
-              <Target /> Quanto preciso?
+            <TabsTrigger
+              value="goal"
+              className="px-1 text-xs sm:px-2 sm:text-sm"
+            >
+              <Target className="max-[400px]:hidden" /> Quanto preciso?
             </TabsTrigger>
           </TabsList>
           <TabsContent value={mode} className="space-y-5 pt-3">
@@ -165,25 +177,28 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
           </TabsContent>
         </Tabs>
       </fieldset>
-      <div role="status" aria-live="polite">
+      <div ref={statusRef} role="status" aria-live="polite">
         {error && (
           <p className="rounded-md border border-destructive p-3 text-sm text-destructive">
             {error}
           </p>
         )}
         {result && "media" in result && (
-          <div className="result-panel">
-            <span>Média final</span>
+          <div className="result-panel result-mean">
+            <span className="text-sm font-medium">Média final</span>
             <strong className="mean-number">{formatMean(result.media)}</strong>
           </div>
         )}
         {result && "suggestions" in result && (
           <div className="result-panel">
-            <strong>Notas sugeridas</strong>
+            <strong className="text-sm">Notas sugeridas</strong>
             {result.suggestions.map(([name, value]) => (
-              <p key={name} className="flex justify-between">
+              <p
+                key={name}
+                className="flex items-center justify-between gap-3 text-sm"
+              >
                 <span>{name}</span>
-                <strong>{formatMean(value)}</strong>
+                <strong className="mean-number">{formatMean(value)}</strong>
               </p>
             ))}
           </div>
