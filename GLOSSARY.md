@@ -1,0 +1,15 @@
+# DevMédias
+
+Calculadora de notas e médias das matérias dos cursos do Instituto Mauá de Tecnologia.
+
+## Linguagem
+
+**Matéria obrigatória**: Matéria exigida de todos os alunos de determinado curso e ano.
+
+**Matéria eletiva**: Matéria de determinado curso e ano cuja inclusão depende da escolha do aluno.
+
+**Matéria selecionada**: Matéria incluída pelo aluno na lista de matérias que acompanha.
+
+**Nota**: Valor atribuído a uma avaliação de uma matéria.
+
+**Média calculada**: Resultado do cálculo da média de uma matéria com base nas notas informadas.

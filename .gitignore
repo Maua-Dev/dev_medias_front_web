@@ -1,0 +1,5 @@
+reference/
+.scratch/
+node_modules/
+dist/
+.env*

@@ -1,0 +1,310 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    14px "Geist Variable",
+    sans-serif;
+  color: #19191e;
+  background: #fafafa;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #e6e6e9;
+}
+nav,
+main {
+  width: min(100% - 48px, 1000px);
+  margin: auto;
+}
+nav,
+i,
+nav span,
+button,
+h3,
+.filters,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+nav {
+  height: 68px;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.7px;
+}
+i {
+  background: #5344e6;
+  color: white;
+  border-radius: 8px;
+  padding: 5px;
+}
+svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+i svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 3;
+}
+nav span {
+  margin-left: auto;
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 450;
+}
+main {
+  padding: 46px 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 34px;
+  letter-spacing: -1.55px;
+  font-weight: 650;
+}
+p,
+small,
+nav span {
+  color: #686871;
+}
+p {
+  margin: 7px 0 26px;
+}
+.filters {
+  gap: 16px;
+  border-bottom: 1px solid #e2e2e6;
+  padding-bottom: 28px;
+}
+label {
+  display: block;
+  font-weight: 520;
+  font-size: 13px;
+}
+.filters label:first-child {
+  width: 340px;
+}
+.filters label + label {
+  width: 145px;
+}
+button,
+input,
+select {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  border: 0;
+  background: white;
+  border-radius: 8px;
+}
+button,
+select {
+  cursor: pointer;
+}
+input,
+select {
+  width: 100%;
+  padding: 0 12px;
+  height: 42px;
+  margin-top: 7px;
+  border: 1px solid #dadade;
+  box-shadow: 0 1px 2px #00000008;
+  font-weight: 430;
+}
+:focus-visible {
+  outline: 2px solid #6357eb;
+  outline-offset: 2px;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  gap: 36px;
+  margin-top: 30px;
+  align-items: start;
+}
+aside select {
+  display: none;
+}
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  margin-bottom: 15px;
+}
+small {
+  font-size: 12px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+aside h3 small {
+  background: #ededf0;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+aside button {
+  width: 100%;
+  text-align: left;
+  padding: 12px 15px;
+  background: transparent;
+  font-weight: 500;
+  justify-content: space-between;
+  border: 1px solid transparent;
+}
+aside button svg {
+  color: #aaaab2;
+}
+aside button:hover {
+  background: #f0f0f3;
+}
+aside button[aria-pressed="true"] {
+  background: #efeeff;
+  border-color: #dcd8ff;
+  color: #4538c6;
+}
+aside button[aria-pressed="true"] * {
+  color: inherit;
+}
+aside button small {
+  display: block;
+  margin-top: 4px;
+}
+form {
+  padding: 28px;
+  background: white;
+  border: 1px solid #e0e0e5;
+  border-radius: 15px;
+  box-shadow: 0 3px 8px #16162406;
+  min-width: 0;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+h2 {
+  font-size: 23px;
+  letter-spacing: -0.8px;
+  margin: 4px 0 22px;
+  font-weight: 620;
+}
+.tabs {
+  padding: 4px;
+  background: #f3f3f5;
+  border-radius: 10px;
+  margin-bottom: 24px;
+}
+.tabs button,
+.primary {
+  flex: 1;
+  justify-content: center;
+  font-weight: 540;
+  height: 36px;
+}
+.tabs button {
+  color: #65656e;
+  background: transparent;
+}
+.tabs button[aria-pressed="true"] {
+  background: white;
+  color: #151519;
+  box-shadow: 0 1px 4px #0002;
+}
+section {
+  margin-bottom: 22px;
+}
+section h3 {
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(115px, 45%), 1fr));
+  gap: 12px;
+}
+form p {
+  font-size: 13px;
+  margin: 18px 0;
+}
+.primary {
+  background: #19191d;
+  color: white;
+  width: 100%;
+  height: 44px;
+}
+.primary:hover {
+  background: #37373e;
+}
+.primary:disabled {
+  background: #62626b;
+  cursor: default;
+}
+[role="status"]:not(:empty) {
+  margin-top: 18px;
+  padding: 16px;
+  background: #efeeff;
+  color: #4538c6;
+  border-radius: 8px;
+  line-height: 1.7;
+}
+@media (max-width: 740px) {
+  nav,
+  main {
+    width: calc(100% - 32px);
+  }
+  nav span,
+  aside button {
+    display: none;
+  }
+  main {
+    padding: 25px 0;
+  }
+  h1 {
+    font-size: 27px;
+  }
+  .filters {
+    gap: 9px;
+    padding-bottom: 18px;
+  }
+  .filters label:first-child {
+    min-width: 0;
+    flex: 1;
+  }
+  .filters label + label {
+    width: 98px;
+  }
+  .workspace {
+    display: block;
+    margin-top: 18px;
+  }
+  aside select {
+    display: block;
+    margin-bottom: 18px;
+  }
+  aside h3 {
+    margin-bottom: 4px;
+  }
+  form {
+    padding: 17px;
+  }
+  .tabs button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  input,
+  select {
+    font-size: 16px;
+  }
+}
