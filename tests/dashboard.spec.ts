@@ -17,11 +17,12 @@ const subjects = {
 };
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/courses.json", (route) =>
+  await page.route("https://catalog.example.test/data/courses.json", (route) =>
     route.fulfill({ json: courses }),
   );
-  await page.route("**/allSubjects.json", (route) =>
-    route.fulfill({ json: subjects }),
+  await page.route(
+    "https://catalog.example.test/data/allSubjects.json",
+    (route) => route.fulfill({ json: subjects }),
   );
   await page.goto("/");
 });
@@ -61,7 +62,7 @@ test("personaliza matérias e restaura seleção ao reabrir", async ({ page }) =
 test("restaura contexto, recarrega padrão e compartilha nota zero entre cursos", async ({
   page,
 }) => {
-  await page.route("**/calculate-mean", (route) => {
+  await page.route("https://api.example.test/v1/calculate-mean", (route) => {
     expect(route.request().postData()).toContain('"valor":0.0');
     return route.fulfill({ json: { media: 0 } });
   });
@@ -97,10 +98,13 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   page,
 }) => {
   let response: object = { media: 7.5 };
-  await page.route("**/calculate-mean", async (route) => {
-    expect(route.request().postData()).toContain('"valor":7.5');
-    await route.fulfill({ json: response });
-  });
+  await page.route(
+    "https://api.example.test/v1/calculate-mean",
+    async (route) => {
+      expect(route.request().postData()).toContain('"valor":7.5');
+      await route.fulfill({ json: response });
+    },
+  );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("spinbutton", { name: "P1" }).fill("7.5");
   await page.getByRole("button", { name: "Calcular média" }).click();
@@ -111,8 +115,8 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),
   ).toContainText("7,50");
-  await page.unroute("**/calculate-mean");
-  await page.route("**/calculate-mean", (route) =>
+  await page.unroute("https://api.example.test/v1/calculate-mean");
+  await page.route("https://api.example.test/v1/calculate-mean", (route) =>
     route.fulfill({ status: 500 }),
   );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
@@ -125,9 +129,9 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),
   ).toContainText("Desatualizada");
-  await page.unroute("**/calculate-mean");
+  await page.unroute("https://api.example.test/v1/calculate-mean");
   response = { media: "8" };
-  await page.route("**/calculate-mean", (route) =>
+  await page.route("https://api.example.test/v1/calculate-mean", (route) =>
     route.fulfill({ json: response }),
   );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
@@ -135,8 +139,8 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   await expect(page.getByRole("dialog").getByRole("status")).toContainText(
     "Resposta inválida",
   );
-  await page.unroute("**/calculate-mean");
-  await page.route("**/calculate-mean", (route) =>
+  await page.unroute("https://api.example.test/v1/calculate-mean");
+  await page.route("https://api.example.test/v1/calculate-mean", (route) =>
     route.fulfill({ status: 500 }),
   );
   await page.getByRole("button", { name: "Calcular média" }).click();
@@ -153,8 +157,8 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   ).toContainText("7,50");
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("8");
-  await page.unroute("**/calculate-mean");
-  await page.route("**/calculate-mean", (route) =>
+  await page.unroute("https://api.example.test/v1/calculate-mean");
+  await page.route("https://api.example.test/v1/calculate-mean", (route) =>
     route.fulfill({ json: { media: 8 } }),
   );
   await page.getByRole("button", { name: "Calcular média" }).click();
@@ -176,13 +180,16 @@ test("associa respostas atrasadas à matéria e ignora resposta após redefiniç
 }) => {
   let complete: (() => void) | undefined;
   let received = false;
-  await page.route("**/calculate-mean", async (route) => {
-    received = true;
-    await new Promise<void>((resolve) => {
-      complete = resolve;
-    });
-    await route.fulfill({ json: { media: 9 } });
-  });
+  await page.route(
+    "https://api.example.test/v1/calculate-mean",
+    async (route) => {
+      received = true;
+      await new Promise<void>((resolve) => {
+        complete = resolve;
+      });
+      await route.fulfill({ json: { media: 9 } });
+    },
+  );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("spinbutton", { name: "P1" }).fill("9");
   await page.getByRole("button", { name: "Calcular média" }).click();
@@ -215,7 +222,9 @@ test("associa respostas atrasadas à matéria e ignora resposta após redefiniç
   ).toContainText("9,00");
   await page.getByRole("button", { name: "Redefinir dados" }).click();
   await page.getByRole("button", { name: "Redefinir", exact: true }).click();
-  const response = page.waitForResponse("**/calculate-mean");
+  const response = page.waitForResponse(
+    "https://api.example.test/v1/calculate-mean",
+  );
   complete?.();
   await response;
   await expect(
@@ -238,12 +247,15 @@ test("calcula notas necessárias e mantém cards utilizáveis no celular", async
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.route("**/grade-optmizer", async (route) => {
-    expect(route.request().postData()).toContain('"media_desejada":6.0');
-    await route.fulfill({
-      json: { notas: { provas: [{ valor: 6 }], trabalhos: [] } },
-    });
-  });
+  await page.route(
+    "https://api.example.test/v1/grade-optmizer",
+    async (route) => {
+      expect(route.request().postData()).toContain('"media_desejada":6.0');
+      await route.fulfill({
+        json: { notas: { provas: [{ valor: 6 }], trabalhos: [] } },
+      });
+    },
+  );
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),
   ).toBeVisible();
@@ -317,22 +329,24 @@ test("reordena matérias pelo teclado e restaura ordem personalizada", async ({
 test("indica aprovação e risco conforme média e avaliações preenchidas", async ({
   page,
 }) => {
-  await page.route("**/allSubjects.json", (route) =>
-    route.fulfill({
-      json: {
-        ...subjects,
-        MAT: {
-          ...subjects.MAT,
-          examWeight: 50,
-          assignmentWeight: 50,
-          exams: ["P1", "P2"].map((name) => ({ name, weight: 1 })),
-          assignments: ["T1", "T2"].map((name) => ({ name, weight: 1 })),
+  await page.route(
+    "https://catalog.example.test/data/allSubjects.json",
+    (route) =>
+      route.fulfill({
+        json: {
+          ...subjects,
+          MAT: {
+            ...subjects.MAT,
+            examWeight: 50,
+            assignmentWeight: 50,
+            exams: ["P1", "P2"].map((name) => ({ name, weight: 1 })),
+            assignments: ["T1", "T2"].map((name) => ({ name, weight: 1 })),
+          },
         },
-      },
-    }),
+      }),
   );
   let media = 4;
-  await page.route("**/calculate-mean", (route) =>
+  await page.route("https://api.example.test/v1/calculate-mean", (route) =>
     route.fulfill({ json: { media } }),
   );
   await page.reload();
@@ -376,12 +390,15 @@ test("atualiza automaticamente após editar e identifica reprovação", async ({
   page,
 }) => {
   const requests: number[] = [];
-  await page.route("**/calculate-mean", async (route) => {
-    const body = route.request().postDataJSON();
-    const grade = body.provas_que_tenho[0].valor;
-    requests.push(grade);
-    await route.fulfill({ json: { media: grade } });
-  });
+  await page.route(
+    "https://api.example.test/v1/calculate-mean",
+    async (route) => {
+      const body = route.request().postDataJSON();
+      const grade = body.provas_que_tenho[0].valor;
+      requests.push(grade);
+      await route.fulfill({ json: { media: grade } });
+    },
+  );
   const card = page.getByRole("button", { name: /MAT Matemática/ });
   await card.click();
   const grade = page.getByRole("spinbutton", { name: "P1" });
@@ -411,15 +428,18 @@ test("ignora cálculo automático atrasado após edição mais recente", async (
   page,
 }) => {
   let finishFirst: (() => void) | undefined;
-  await page.route("**/calculate-mean", async (route) => {
-    const value = route.request().postDataJSON().provas_que_tenho[0].valor;
-    if (value === 4) {
-      await new Promise<void>((resolve) => {
-        finishFirst = resolve;
-      });
-    }
-    await route.fulfill({ json: { media: value } });
-  });
+  await page.route(
+    "https://api.example.test/v1/calculate-mean",
+    async (route) => {
+      const value = route.request().postDataJSON().provas_que_tenho[0].valor;
+      if (value === 4) {
+        await new Promise<void>((resolve) => {
+          finishFirst = resolve;
+        });
+      }
+      await route.fulfill({ json: { media: value } });
+    },
+  );
   const card = page.getByRole("button", { name: /MAT Matemática/ });
   await card.click();
   const grade = page.getByRole("spinbutton", { name: "P1" });

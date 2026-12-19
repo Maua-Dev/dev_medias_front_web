@@ -1,0 +1,70 @@
+name: Deploy DevMédias Web na AWS
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-devmedias-web-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      AWS_REGION: us-east-1
+      AWS_DEV_ACCOUNT_ID: ${{ vars.AWS_DEV_ACCOUNT_ID }}
+      HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
+      STACK_NAME: DevMediasWebDev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            iac/package-lock.json
+      - name: Validar aplicação
+        run: |
+          npm ci
+          npm test
+          npm run lint
+          npx playwright install --with-deps chrome
+          npm run test:e2e
+      - name: Gerar build
+        env:
+          VITE_CATALOG_URL: ${{ vars.VITE_CATALOG_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: npm run build
+      - name: Sintetizar infraestrutura
+        run: |
+          npm ci --prefix iac
+          npm run typecheck --prefix iac
+          npm run synth --prefix iac -- "$STACK_NAME" --quiet
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_DEV_ACCOUNT_ID }}
+      - name: Publicar stack e arquivos estáticos
+        run: |
+          : "${HOSTED_ZONE_ID:?Configure HOSTED_ZONE_ID no environment dev}"
+          cd iac
+          npx --no-install cdk diff "$STACK_NAME" --app cdk.out --no-change-set
+          npx --no-install cdk deploy "$STACK_NAME" --app cdk.out --require-approval never \
+            --parameters "HostedZoneId=$HOSTED_ZONE_ID" --outputs-file cdk.out/outputs.json
+          bucket=$(jq -er --arg stack "$STACK_NAME" '.[$stack].BucketName' cdk.out/outputs.json)
+          distribution=$(jq -er --arg stack "$STACK_NAME" '.[$stack].DistributionId' cdk.out/outputs.json)
+          cd ..
+          aws s3 sync dist/ "s3://$bucket/" --exclude index.html
+          aws s3 cp dist/index.html "s3://$bucket/index.html" --cache-control 'no-cache'
+          invalidation=$(aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' --query 'Invalidation.Id' --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$invalidation"
