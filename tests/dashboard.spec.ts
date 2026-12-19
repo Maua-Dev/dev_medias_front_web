@@ -72,7 +72,9 @@ test("restaura contexto, recarrega padrão e compartilha nota zero entre cursos"
     return route.fulfill({ json: { media: 0 } });
   });
   await page.getByRole("button", { name: "Calcular média" }).click();
-  await expect(page.getByRole("status")).toContainText("0,00");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "0,00",
+  );
   await page.getByRole("button", { name: "Fechar" }).click();
   await page.getByLabel("Curso").selectOption("ADM");
   await page.getByLabel("Ano").selectOption("2");
@@ -102,7 +104,9 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("spinbutton", { name: "P1" }).fill("7.5");
   await page.getByRole("button", { name: "Calcular média" }).click();
-  await expect(page.getByRole("status")).toContainText("7,50");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "7,50",
+  );
   await page.getByRole("button", { name: "Fechar" }).click();
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),
@@ -121,13 +125,17 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
   );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("button", { name: "Calcular média" }).click();
-  await expect(page.getByRole("status")).toContainText("Resposta inválida");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "Resposta inválida",
+  );
   await page.unroute("**/calculate-mean");
   await page.route("**/calculate-mean", (route) =>
     route.fulfill({ status: 500 }),
   );
   await page.getByRole("button", { name: "Calcular média" }).click();
-  await expect(page.getByRole("status")).toContainText("Serviço indisponível");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "Serviço indisponível",
+  );
   await page.getByRole("button", { name: "Fechar" }).click();
   await page.getByRole("button", { name: "Remover MAT" }).click();
   await page.getByRole("button", { name: "Adicionar matérias" }).click();
@@ -143,7 +151,9 @@ test("calcula, marca média desatualizada, preserva em erro e reinclusão", asyn
     route.fulfill({ json: { media: 8 } }),
   );
   await page.getByRole("button", { name: "Calcular média" }).click();
-  await expect(page.getByRole("status")).toContainText("8,00");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "8,00",
+  );
   await page.getByRole("button", { name: "Fechar" }).click();
   await page.reload();
   await expect(
@@ -237,11 +247,58 @@ test("calcula notas necessárias e mantém cards utilizáveis no celular", async
   await page.setViewportSize({ width: 320, height: 480 });
   await page.getByRole("tab", { name: "Quanto preciso?" }).click();
   await page.getByRole("button", { name: "Calcular notas" }).click();
-  await expect(page.getByRole("status")).toContainText("6,00");
-  await expect(page.getByRole("status").getByText("6,00")).toBeInViewport();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "6,00",
+  );
+  await expect(
+    page.getByRole("dialog").getByRole("status").getByText("6,00"),
+  ).toBeInViewport();
   await expect(page.getByRole("button", { name: "Fechar" })).toBeInViewport();
   await page.getByRole("button", { name: "Fechar" }).click();
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),
   ).toContainText("—");
+});
+
+test("reordena matérias pelo teclado e restaura ordem personalizada", async ({
+  page,
+}) => {
+  const cards = page.getByRole("button", { name: /^Reordenar / });
+  await expect(cards.nth(0)).toHaveAccessibleName("Reordenar Matemática (MAT)");
+  await expect(cards.nth(1)).toHaveAccessibleName(
+    "Reordenar Programação (PRO)",
+  );
+  const handle = page.getByRole("button", {
+    name: "Reordenar Matemática (MAT)",
+  });
+  await handle.focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("status")).toContainText("posição de MAT");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("status")).toContainText("posição de PRO");
+  await page.keyboard.press("Space");
+  await expect(cards.nth(0)).toHaveAccessibleName(
+    "Reordenar Programação (PRO)",
+  );
+  await expect(cards.nth(1)).toHaveAccessibleName("Reordenar Matemática (MAT)");
+  await page.reload();
+  await expect(cards.nth(0)).toHaveAccessibleName(
+    "Reordenar Programação (PRO)",
+  );
+  await expect(cards.nth(1)).toHaveAccessibleName("Reordenar Matemática (MAT)");
+  await page.getByRole("button", { name: "Adicionar matérias" }).click();
+  await page.getByRole("checkbox", { name: /Álgebra/ }).check();
+  await page.getByRole("button", { name: "Adicionar 1 matéria" }).click();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toHaveAccessibleName(
+    "Reordenar Programação (PRO)",
+  );
+  await expect(cards.nth(1)).toHaveAccessibleName("Reordenar Matemática (MAT)");
+  await expect(cards.nth(2)).toHaveAccessibleName("Reordenar Álgebra (ALG)");
+  await page.getByLabel("Ano").selectOption("2");
+  await page.getByLabel("Ano").selectOption("1");
+  await expect(cards.nth(0)).toHaveAccessibleName("Reordenar Matemática (MAT)");
+  await expect(cards.nth(1)).toHaveAccessibleName(
+    "Reordenar Programação (PRO)",
+  );
 });

@@ -20,6 +20,7 @@ const persistedSchema = z.object({
   course: z.string(),
   year: z.number(),
   selected: z.array(z.string()),
+  customOrder: z.boolean().optional(),
   subjects: z.record(z.string(), subjectDataSchema),
 });
 type Persisted = z.infer<typeof persistedSchema>;
@@ -33,6 +34,7 @@ type Action =
   | { type: "context"; course: string; year: number }
   | { type: "add"; codes: string[] }
   | { type: "remove"; code: string }
+  | { type: "reorder"; codes: string[] }
   | { type: "grade"; code: string; name: string; value: string }
   | {
       type: "mean";
@@ -82,13 +84,19 @@ function restore(catalog: Catalog): State {
         : data.course;
       const years = yearsFor(catalog, course);
       const year = years.includes(saved.year) ? saved.year : (years[0] ?? 0);
-      const selected =
-        course === saved.course && year === saved.year
-          ? [...new Set(saved.selected)].filter((code) =>
-              catalog.list.some((s) => s.code === code),
-            )
-          : defaultSelection(catalog, course, year);
-      data = { ...saved, course, year, selected };
+      const sameContext = course === saved.course && year === saved.year;
+      const selected = sameContext
+        ? [...new Set(saved.selected)].filter((code) =>
+            catalog.list.some((s) => s.code === code),
+          )
+        : defaultSelection(catalog, course, year);
+      data = {
+        ...saved,
+        course,
+        year,
+        selected,
+        customOrder: sameContext && saved.customOrder,
+      };
     }
   } catch {
     // Storage may be unavailable or malformed.
@@ -115,6 +123,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
           course: action.course,
           year: action.year,
           selected: defaultSelection(catalog, action.course, action.year),
+          customOrder: false,
         },
       };
     case "add":
@@ -134,6 +143,12 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
           ...data,
           selected: data.selected.filter((code) => code !== action.code),
         },
+      };
+    case "reorder":
+      return {
+        ...state,
+        persist: true,
+        data: { ...data, selected: action.codes, customOrder: true },
       };
     case "grade": {
       const subjectData = data.subjects[action.code] ?? emptySubjectData;

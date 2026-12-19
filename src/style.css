@@ -208,7 +208,7 @@
   min-height: 7.25rem;
   height: 100%;
   width: 100%;
-  padding: 1rem 3rem 1rem 1rem;
+  padding: 1rem 3rem 1rem 3rem;
 }
 .subject-link:hover {
   background: var(--accent);
@@ -256,6 +256,16 @@
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
+}
+.drag-subject {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.15rem;
+  cursor: grab;
+  touch-action: none;
+}
+.drag-subject:active {
+  cursor: grabbing;
 }
 .empty {
   display: grid;

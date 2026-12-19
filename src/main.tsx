@@ -4,11 +4,28 @@ import {
   BookOpen,
   ChartNoAxesColumn,
   ChevronRight,
+  GripVertical,
   Plus,
   RotateCcw,
   Search,
   Trash2,
 } from "lucide-react";
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  rectSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import "@fontsource-variable/geist";
 import "./style.css";
 import { load } from "./api.ts";
@@ -205,8 +222,38 @@ function SubjectCard({
   const data = state.data.subjects[subject.code];
   const mean = data?.mean;
   const stale = mean && mean.revision !== data.revision;
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: subject.code });
   return (
-    <Card className="subject-card relative gap-0 p-0">
+    <Card
+      ref={setNodeRef}
+      className="subject-card relative gap-0 p-0"
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 1 : undefined,
+      }}
+    >
+      <Button
+        ref={setActivatorNodeRef}
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="drag-subject size-11 text-muted-foreground"
+        {...attributes}
+        {...listeners}
+        aria-label={`Reordenar ${subject.name} (${subject.code})`}
+        title={`Reordenar ${subject.name}`}
+      >
+        <GripVertical />
+      </Button>
       <button
         type="button"
         className="subject-link"
@@ -241,13 +288,24 @@ function SubjectCard({
 }
 function Dashboard({ catalog }: { catalog: Catalog }) {
   const { state, dispatch } = useDashboard();
-  const { course, year, selected } = state.data;
+  const { course, year, selected, customOrder } = state.data;
   const [opened, setOpened] = useState<string>();
   const lastOpened = useRef<HTMLButtonElement>(null);
   const active = catalog.list.find((s) => s.code === opened);
   const subjects = catalog.list
     .filter((s) => selected.includes(s.code))
-    .sort(sortSubjects);
+    .sort(
+      customOrder
+        ? (a, b) => selected.indexOf(a.code) - selected.indexOf(b.code)
+        : sortSubjects,
+    );
+  const orderedCodes = subjects.map((subject) => subject.code);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
   function changeContext(course: string, year: number) {
     setOpened(undefined);
     dispatch({
@@ -313,18 +371,60 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
             <AddSubjects catalog={catalog} />
           </div>
           {subjects.length ? (
-            <div className="subject-grid">
-              {subjects.map((subject) => (
-                <SubjectCard
-                  key={subject.code}
-                  subject={subject}
-                  open={(button) => {
-                    lastOpened.current = button;
-                    setOpened(subject.code);
-                  }}
-                />
-              ))}
-            </div>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              accessibility={{
+                announcements: {
+                  onDragStart: ({ active }) =>
+                    `Matéria ${active.id} selecionada para reordenação.`,
+                  onDragOver: ({ active, over }) =>
+                    over
+                      ? `Matéria ${active.id} na posição de ${over.id}.`
+                      : `Matéria ${active.id} fora da lista.`,
+                  onDragEnd: ({ active, over }) =>
+                    over
+                      ? `Matéria ${active.id} solta na posição de ${over.id}.`
+                      : `Reordenação da matéria ${active.id} cancelada.`,
+                  onDragCancel: ({ active }) =>
+                    `Reordenação da matéria ${active.id} cancelada.`,
+                },
+                screenReaderInstructions: {
+                  draggable:
+                    "Pressione espaço para pegar a matéria. Use as setas para movê-la, espaço para soltar ou Escape para cancelar.",
+                },
+              }}
+              onDragEnd={({ active, over }) => {
+                if (over && active.id !== over.id) {
+                  dispatch({
+                    type: "reorder",
+                    codes: arrayMove(
+                      orderedCodes,
+                      orderedCodes.indexOf(String(active.id)),
+                      orderedCodes.indexOf(String(over.id)),
+                    ),
+                  });
+                }
+              }}
+            >
+              <SortableContext
+                items={orderedCodes}
+                strategy={rectSortingStrategy}
+              >
+                <div className="subject-grid">
+                  {subjects.map((subject) => (
+                    <SubjectCard
+                      key={subject.code}
+                      subject={subject}
+                      open={(button) => {
+                        lastOpened.current = button;
+                        setOpened(subject.code);
+                      }}
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
           ) : (
             <div className="empty">
               <BookOpen size={28} />
