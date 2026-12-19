@@ -299,9 +299,9 @@
   font-size: 1.25rem;
 }
 .skeleton {
-  min-height: 7.25rem;
   background: var(--muted);
   border-radius: var(--radius);
+  animation: var(--animate-pulse);
 }
 
 @media (min-width: 40rem) {

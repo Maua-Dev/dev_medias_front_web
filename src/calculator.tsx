@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Calculator, Target } from "lucide-react";
+import { Calculator, LoaderCircle, Target } from "lucide-react";
 import { calculate, type Calculation } from "./api.ts";
 import { hasGrade, type Slot, type Subject } from "./grades.ts";
 import { emptySubjectData, useDashboard } from "./state.tsx";
@@ -13,6 +13,15 @@ const formatMean = (value: number) =>
     maximumFractionDigits: 2,
   });
 export { formatMean };
+
+export function MeanSpinner() {
+  return (
+    <span className="inline-flex items-center text-muted-foreground">
+      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+      <span className="sr-only">Calculando média…</span>
+    </span>
+  );
+}
 
 export function CalculatorPanel({ subject }: { subject: Subject }) {
   const { state, updateGrade, calculateMean } = useDashboard();
@@ -32,6 +41,8 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
   const goal = mode === "goal";
   const mean = "mean" in subjectData ? subjectData.mean : undefined;
   const currentMean = mean?.revision === revision ? mean.value : undefined;
+  const pending = state.pendingMeans[subject.code];
+  const displayedMean = pending ? mean?.value : currentMean;
   const displayedError =
     error || (!goal && !busy ? state.meanErrors[subject.code] : undefined);
   const slots = [...subject.exams, ...subject.assignments];
@@ -74,7 +85,7 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
             >
               {slot.name}
               <Input
-                className="h-11 text-base"
+                className="h-11 border-border bg-card text-base"
                 id={`grade-${slot.name}`}
                 type="number"
                 min="0"
@@ -130,7 +141,7 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
               >
                 Média desejada
                 <Input
-                  className="h-11 text-base"
+                  className="h-11 border-border bg-card text-base"
                   id="target"
                   required
                   type="number"
@@ -172,10 +183,17 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
             {displayedError}
           </p>
         )}
-        {!goal && !displayedError && currentMean !== undefined && (
+        {!goal && !displayedError && (pending || currentMean !== undefined) && (
           <div className="result-panel result-mean">
             <span className="text-sm font-medium">Média final</span>
-            <strong className="mean-number">{formatMean(currentMean)}</strong>
+            <span className="flex items-center gap-2">
+              {displayedMean !== undefined && (
+                <strong className="mean-number">
+                  {formatMean(displayedMean)}
+                </strong>
+              )}
+              {pending && <MeanSpinner />}
+            </span>
           </div>
         )}
         {result && "suggestions" in result && (

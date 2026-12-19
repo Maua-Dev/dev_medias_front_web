@@ -30,7 +30,7 @@ import "./style.css";
 import { load } from "./api.ts";
 import { hasGrade, type Catalog, type Subject } from "./grades.ts";
 import { StateProvider, useDashboard, yearsFor } from "./state.tsx";
-import { CalculatorPanel, formatMean } from "./calculator.tsx";
+import { CalculatorPanel, formatMean, MeanSpinner } from "./calculator.tsx";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -215,6 +215,7 @@ function SubjectCard({
   const { state, dispatch } = useDashboard();
   const data = state.data.subjects[subject.code];
   const mean = data?.mean;
+  const pending = state.pendingMeans[subject.code];
   const stale = mean && mean.revision !== data.revision;
   const assessments = [...subject.exams, ...subject.assignments];
   const filled = assessments.filter((assessment) =>
@@ -276,13 +277,24 @@ function SubjectCard({
         </span>
         <span className="card-result">
           <span className="text-xs text-muted-foreground">Última média</span>
-          <span className="mean-number">
-            {mean ? formatMean(mean.value) : "—"}
-          </span>
-          {stale && <span className="mean-badge stale">Desatualizada</span>}
-          {approved && <span className="mean-badge approved">Aprovado</span>}
-          {failed && <span className="mean-badge at-risk">Reprovado</span>}
-          {atRisk && <span className="mean-badge at-risk">Em risco</span>}
+          {(mean || !pending) && (
+            <span className="mean-number">
+              {mean ? formatMean(mean.value) : "—"}
+            </span>
+          )}
+          {pending && <MeanSpinner />}
+          {!pending && stale && (
+            <span className="mean-badge stale">Desatualizada</span>
+          )}
+          {!pending && approved && (
+            <span className="mean-badge approved">Aprovado</span>
+          )}
+          {!pending && failed && (
+            <span className="mean-badge at-risk">Reprovado</span>
+          )}
+          {!pending && atRisk && (
+            <span className="mean-badge at-risk">Em risco</span>
+          )}
         </span>
         <ChevronRight className="card-arrow size-4 text-muted-foreground" />
       </button>
@@ -491,19 +503,47 @@ function App() {
     <>
       <Header />
       <main className="shell main-content">
-        <h1>Calculadora de notas</h1>
+        <div className="intro">
+          <h1>Calculadora de notas</h1>
+          <p className="text-muted-foreground">
+            Acompanhe suas matérias e calcule suas médias.
+          </p>
+        </div>
         {data === null ? (
           <div role="alert" className="space-y-4 py-6">
             <p>Falha ao carregar catálogo.</p>
             <Button onClick={() => location.reload()}>Tentar novamente</Button>
           </div>
         ) : (
-          <div role="status" className="space-y-4 py-6">
-            <p>Carregando matérias…</p>
-            <div className="subject-grid">
-              {[1, 2, 3].map((n) => (
-                <div className="skeleton" key={n} />
-              ))}
+          <div role="status">
+            <span className="sr-only">Carregando matérias…</span>
+            <div className="filters" aria-hidden="true">
+              <div className="grid gap-1.5">
+                <div className="skeleton h-5 w-12" />
+                <div className="skeleton h-11" />
+              </div>
+              <div className="grid gap-1.5">
+                <div className="skeleton h-5 w-8" />
+                <div className="skeleton h-11" />
+              </div>
+            </div>
+            <div className="subjects-section" aria-hidden="true">
+              <div className="section-heading">
+                <div className="skeleton h-6 w-40" />
+                <div className="skeleton h-9 w-36" />
+              </div>
+              <div className="subject-grid">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <Card
+                    className="subject-card min-h-[8.5rem] gap-3 p-4"
+                    key={n}
+                  >
+                    <div className="skeleton h-4 w-12" />
+                    <div className="skeleton h-5 w-3/4" />
+                    <div className="skeleton mt-2 h-5 w-28" />
+                  </Card>
+                ))}
+              </div>
             </div>
           </div>
         )}

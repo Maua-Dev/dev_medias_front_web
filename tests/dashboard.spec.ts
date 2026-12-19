@@ -31,6 +31,28 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
+test("exibe skeletons enquanto catálogo está carregando", async ({ page }) => {
+  let finish: (() => void) | undefined;
+  await page.route(catalogSubjectsUrl, async (route) => {
+    await new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await route.fulfill({ json: subjects });
+  });
+  await page.reload();
+  const loading = page
+    .getByRole("status")
+    .filter({ hasText: "Carregando matérias…" });
+  await expect(loading).toBeVisible();
+  await expect(loading.locator(".skeleton").first()).toBeVisible();
+  await expect.poll(() => Boolean(finish)).toBe(true);
+  finish?.();
+  await expect(loading).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /MAT Matemática/ }),
+  ).toBeVisible();
+});
+
 test("personaliza matérias e restaura seleção ao reabrir", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),
@@ -353,7 +375,7 @@ test("indica aprovação e risco conforme média e avaliações preenchidas", as
   await card.click();
   await page.getByRole("spinbutton", { name: "T2" }).fill("8");
   await page.getByRole("button", { name: "Fechar" }).click();
-  await expect(card).toContainText("Desatualizada");
+  await expect(card).toContainText("Calculando média…");
   await expect(card).not.toContainText(/Aprovado|Em risco/);
   media = 6;
   await card.click();
@@ -400,6 +422,39 @@ test("atualiza automaticamente após editar e identifica reprovação", async ({
   await page.getByRole("button", { name: "Fechar" }).click();
   await expect(card).toContainText("Aprovado");
   expect(requests).toEqual([5.8, 5.9, 6]);
+});
+
+test("mantém média com indicador durante debounce e resposta pendente", async ({
+  page,
+}) => {
+  let finish: (() => void) | undefined;
+  await page.route(meanUrl, async (route) => {
+    const value = route.request().postDataJSON().provas_que_tenho[0].valor;
+    if (value === 8) {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    }
+    await route.fulfill({ json: { media: value } });
+  });
+  const card = page.getByRole("button", { name: /MAT Matemática/ });
+  await card.click();
+  const grade = page.getByRole("spinbutton", { name: "P1" });
+  const status = page.getByRole("dialog").getByRole("status");
+  await grade.fill("6");
+  await expect(status).toContainText("Calculando média…");
+  await expect(status).toContainText("6,00");
+  await grade.fill("8");
+  await expect(status).toContainText("Calculando média…");
+  await expect(status).toContainText("6,00");
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(card).toContainText("Calculando média…");
+  await expect(card).toContainText("6,00");
+  await expect.poll(() => Boolean(finish)).toBe(true);
+  await expect(card).toContainText("Calculando média…");
+  finish?.();
+  await expect(card).toContainText("8,00");
+  await expect(card).not.toContainText("Calculando média…");
 });
 
 test("ignora cálculo automático atrasado após edição mais recente", async ({

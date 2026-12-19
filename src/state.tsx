@@ -31,6 +31,7 @@ type State = {
   epoch: number;
   persist: boolean;
   completed: Record<string, number>;
+  pendingMeans: Record<string, boolean>;
   meanErrors: Record<string, string | undefined>;
 };
 type Action =
@@ -38,7 +39,14 @@ type Action =
   | { type: "add"; codes: string[] }
   | { type: "remove"; code: string }
   | { type: "reorder"; codes: string[] }
-  | { type: "grade"; code: string; name: string; value: string }
+  | {
+      type: "grade";
+      code: string;
+      name: string;
+      value: string;
+      pending: boolean;
+    }
+  | { type: "meanStarted"; code: string }
   | {
       type: "mean";
       code: string;
@@ -104,7 +112,14 @@ function restore(catalog: Catalog): State {
   } catch {
     // Storage may be unavailable or malformed.
   }
-  return { data, epoch: 0, persist: false, completed: {}, meanErrors: {} };
+  return {
+    data,
+    epoch: 0,
+    persist: false,
+    completed: {},
+    pendingMeans: {},
+    meanErrors: {},
+  };
 }
 export const emptySubjectData = { grades: {}, revision: 0 };
 function reducer(state: State, action: Action, catalog: Catalog): State {
@@ -116,6 +131,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
         epoch: state.epoch + 1,
         persist: false,
         completed: {},
+        pendingMeans: {},
         meanErrors: {},
       };
     case "context":
@@ -159,6 +175,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
       return {
         ...state,
         persist: true,
+        pendingMeans: { ...state.pendingMeans, [action.code]: action.pending },
         meanErrors: { ...state.meanErrors, [action.code]: undefined },
         data: {
           ...data,
@@ -173,6 +190,12 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
         },
       };
     }
+    case "meanStarted":
+      return {
+        ...state,
+        pendingMeans: { ...state.pendingMeans, [action.code]: true },
+        meanErrors: { ...state.meanErrors, [action.code]: undefined },
+      };
     case "mean": {
       const subjectData = data.subjects[action.code] ?? emptySubjectData;
       if (
@@ -185,6 +208,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
         return {
           ...state,
           completed: { ...state.completed, [action.code]: action.request },
+          pendingMeans: { ...state.pendingMeans, [action.code]: false },
           meanErrors: {
             ...state.meanErrors,
             [action.code]: action.result.error,
@@ -195,6 +219,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
         ...state,
         persist: true,
         completed: { ...state.completed, [action.code]: action.request },
+        pendingMeans: { ...state.pendingMeans, [action.code]: false },
         meanErrors: { ...state.meanErrors, [action.code]: undefined },
         data: {
           ...data,
@@ -260,6 +285,7 @@ export function StateProvider({
     const existing = requests.current.get(subject.code);
     if (existing?.epoch === epoch && existing.revision === revision)
       return existing.promise;
+    dispatch({ type: "meanStarted", code: subject.code });
     const request = ++sequence.current;
     const promise = calculate(subject, grades)
       .then((answer) => {
@@ -303,22 +329,21 @@ export function StateProvider({
     const previous = state.data.subjects[subject.code] ?? emptySubjectData;
     const grades = { ...previous.grades, [name]: value };
     const revision = previous.revision + 1;
-    dispatch({ type: "grade", code: subject.code, name, value });
     clearScheduledMean(subject.code);
     const assessments = [...subject.exams, ...subject.assignments];
     const filled = assessments.filter((assessment) =>
       hasGrade(grades, assessment.name),
     );
-    if (
-      !filled.length ||
-      filled.some(
+    const pending =
+      filled.length > 0 &&
+      !filled.some(
         ({ name }) =>
           !Number.isFinite(Number(grades[name])) ||
           Number(grades[name]) < 0 ||
           Number(grades[name]) > 10,
-      )
-    )
-      return;
+      );
+    dispatch({ type: "grade", code: subject.code, name, value, pending });
+    if (!pending) return;
     timers.current.set(
       subject.code,
       setTimeout(() => {
