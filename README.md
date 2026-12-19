@@ -23,9 +23,9 @@ npm run build
 
 ## Deploy AWS dev
 
-Domínio dev: `https://devmedias-dev.devmaua.com`. Domínio reservado para produção: `devmedias.devmaua.com`.
+Domínio dev: `https://devmedias.dev.devmaua.com`. Domínio reservado para produção: `devmedias.devmaua.com`.
 
-O repositório usa environments `dev`, `homolog` e `prod`. Configure `VITE_CATALOG_URL` e `VITE_API_URL` nos três com os endpoints públicos vigentes de produção. No environment `dev`, configure também `AWS_DEV_ACCOUNT_ID`, `AWS_DEPLOY_ROLE_ARN` (role OIDC da organização) e `HOSTED_ZONE_ID` (zona filha). Restrinja deploys à branch `dev`. A trust da role deve permitir `repo:Maua-Dev/dev_medias_front_web:environment:dev`, com acesso ao bootstrap CDK, S3 e CloudFront.
+O repositório usa environments `dev`, `homolog` e `prod`. Configure `VITE_CATALOG_URL` e `VITE_API_URL` nos três com os endpoints públicos vigentes de produção. No environment `dev`, configure também `AWS_DEV_ACCOUNT_ID`, `AWS_DEPLOY_ROLE_ARN` (role OIDC da organização) e `HOSTED_ZONE_ID` (zona pública `dev.devmaua.com`). Restrinja deploys à branch `dev`. A trust da role deve permitir `repo:Maua-Dev/dev_medias_front_web:environment:dev`, com acesso ao bootstrap CDK, S3 e CloudFront.
 
 ### Provisionamento inicial
 
@@ -36,13 +36,11 @@ cd iac
 npm ci
 npm run typecheck
 npm run synth -- --quiet
-npx cdk diff DevMediasWebDnsDev --no-change-set
-npx cdk deploy DevMediasWebDnsDev
 ```
 
-Na zona pai `devmaua.com` da conta prod, crie registro NS para `devmedias-dev.devmaua.com` com os servidores do output `NameServers` da stack DNS. Verifique delegação pública com `dig NS devmedias-dev.devmaua.com` e configure `HOSTED_ZONE_ID` no environment dev com o output `HostedZoneId`.
+Verifique a delegação pública da zona compartilhada com `dig NS dev.devmaua.com` e configure `HOSTED_ZONE_ID` no environment dev com o ID dessa zona na conta dev.
 
-O workflow `deploy-aws.yml` roda por push ou execução manual na branch dev. Valida aplicação, sintetiza e provisiona `DevMediasWebDev`, sincroniza os arquivos no bucket privado, publica `index.html` com `no-cache` e aguarda invalidação CloudFront. A stack DNS permanece independente.
+O workflow `deploy-aws.yml` roda por push ou execução manual na branch dev. Valida aplicação, sintetiza e provisiona `DevMediasWebDev`, sincroniza os arquivos no bucket privado, publica `index.html` com `no-cache` e aguarda invalidação CloudFront.
 
 ### Verificação
 

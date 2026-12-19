@@ -1,4 +1,4 @@
-import { App, CfnOutput, CfnParameter, Duration, Fn, Stack } from "aws-cdk-lib";
+import { App, CfnOutput, CfnParameter, Duration, Stack } from "aws-cdk-lib";
 import {
   Certificate,
   CertificateValidation,
@@ -9,7 +9,6 @@ import {
   ARecord,
   AaaaRecord,
   HostedZone,
-  PublicHostedZone,
   RecordTarget,
 } from "aws-cdk-lib/aws-route53";
 import { CloudFrontTarget } from "aws-cdk-lib/aws-route53-targets";
@@ -26,16 +25,8 @@ if (
 }
 const app = new App();
 const env = { account, region: "us-east-1" };
-const domainName = "devmedias-dev.devmaua.com";
-
-const dns = new Stack(app, "DevMediasWebDnsDev", { env });
-const hostedZone = new PublicHostedZone(dns, "DevZone", {
-  zoneName: domainName,
-});
-new CfnOutput(dns, "HostedZoneId", { value: hostedZone.hostedZoneId });
-new CfnOutput(dns, "NameServers", {
-  value: Fn.join(",", hostedZone.hostedZoneNameServers!),
-});
+const zoneName = "dev.devmaua.com";
+const domainName = `devmedias.${zoneName}`;
 
 const stack = new Stack(app, "DevMediasWebDev", { env });
 const zoneId = new CfnParameter(stack, "HostedZoneId", {
@@ -43,7 +34,7 @@ const zoneId = new CfnParameter(stack, "HostedZoneId", {
 });
 const zone = HostedZone.fromHostedZoneAttributes(stack, "DevZone", {
   hostedZoneId: zoneId.valueAsString,
-  zoneName: domainName,
+  zoneName,
 });
 const certificate = new Certificate(stack, "WebCertificate", {
   domainName,
@@ -72,7 +63,7 @@ const distribution = new Distribution(stack, "WebDistribution", {
   ],
 });
 const target = RecordTarget.fromAlias(new CloudFrontTarget(distribution));
-new ARecord(stack, "WebDns", { zone, target });
-new AaaaRecord(stack, "WebIpv6Dns", { zone, target });
+new ARecord(stack, "WebDns", { zone, recordName: domainName, target });
+new AaaaRecord(stack, "WebIpv6Dns", { zone, recordName: domainName, target });
 new CfnOutput(stack, "BucketName", { value: bucket.bucketName });
 new CfnOutput(stack, "DistributionId", { value: distribution.distributionId });
