@@ -78,10 +78,7 @@ function Header({ showReset = false }: { showReset?: boolean }) {
           </span>
           DevMédias
         </span>
-        <div className="institution">
-          <span>Instituto Mauá de Tecnologia</span>
-          {showReset && <ResetButton />}
-        </div>
+        {showReset && <ResetButton />}
       </div>
     </header>
   );
