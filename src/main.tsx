@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
-  ChartNoAxesColumn,
   ChevronRight,
   GripVertical,
   Plus,
@@ -73,9 +72,7 @@ function Header({ showReset = false }: { showReset?: boolean }) {
     <header className="border-b bg-card">
       <div className="shell header-inner">
         <span className="brand">
-          <span className="brand-icon">
-            <ChartNoAxesColumn size={23} strokeWidth={2.5} />
-          </span>
+          <img className="brand-icon" src="/logo.png" alt="" />
           DevMédias
         </span>
         {showReset && <ResetButton />}

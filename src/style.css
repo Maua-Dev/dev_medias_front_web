@@ -111,13 +111,9 @@
   letter-spacing: -0.045em;
 }
 .brand-icon {
-  display: grid;
-  place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-radius: var(--radius);
+  object-fit: contain;
 }
 .main-content {
   padding-block: 1.5rem 3rem;
