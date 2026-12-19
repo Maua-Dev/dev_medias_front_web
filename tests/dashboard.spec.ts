@@ -53,6 +53,35 @@ test("exibe skeletons enquanto catálogo está carregando", async ({ page }) => 
   ).toBeVisible();
 });
 
+test("mantém cores claras da calculadora mesmo com tema escuro do sistema", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  const course = page.getByLabel("Curso");
+  const background = await course.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  const border = await course.evaluate(
+    (element) => getComputedStyle(element).borderTopColor,
+  );
+  await page.getByRole("button", { name: /MAT Matemática/ }).click();
+  const grade = page.getByRole("spinbutton", { name: "P1" });
+  await expect(grade).toHaveCSS("background-color", background);
+  await expect(grade).toHaveCSS("border-top-color", border);
+  await expect(page.getByRole("tab", { name: "Minha média" })).toHaveCSS(
+    "background-color",
+    background,
+  );
+  await page.getByRole("tab", { name: "Quanto preciso?" }).click();
+  await expect(
+    page.getByRole("spinbutton", { name: "Média desejada" }),
+  ).toHaveCSS("background-color", background);
+  await expect(page.getByRole("tab", { name: "Quanto preciso?" })).toHaveCSS(
+    "background-color",
+    background,
+  );
+});
+
 test("personaliza matérias e restaura seleção ao reabrir", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /MAT Matemática/ }),

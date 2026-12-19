@@ -117,7 +117,7 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
             setError("");
           }}
         >
-          <TabsList className="grid w-full grid-cols-2 group-data-[orientation=horizontal]/tabs:h-[52px]">
+          <TabsList className="grid w-full grid-cols-2 border border-border bg-background group-data-[orientation=horizontal]/tabs:h-[52px]">
             <TabsTrigger
               value="mean"
               className="px-1 text-xs sm:px-2 sm:text-sm"
