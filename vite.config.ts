@@ -14,11 +14,11 @@ export default defineConfig(({ mode }) => {
       throw Error(`${name} deve ser uma URL HTTP(S) válida.`);
     }
     if (
+      !/^https?:\/\//i.test(value) ||
       !["http:", "https:"].includes(url.protocol) ||
       url.username ||
       url.password ||
-      url.search ||
-      url.hash ||
+      /[?#]/.test(value) ||
       value.trim() !== value
     )
       throw Error(

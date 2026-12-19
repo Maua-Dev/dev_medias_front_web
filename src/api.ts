@@ -7,6 +7,8 @@ import {
   type Subject,
 } from "./grades.ts";
 
+const normalizeBase = (url: string) => `${url.replace(/\/+$/, "")}/`;
+
 export const serialize = (data: unknown) =>
   JSON.stringify(data).replace(/:(\d+)(?=[,}])/g, ":$1.0");
 
@@ -44,7 +46,7 @@ async function request(
 }
 
 export async function load() {
-  const cdn = `${import.meta.env.VITE_CATALOG_URL.replace(/\/+$/, "")}/`;
+  const cdn = normalizeBase(import.meta.env.VITE_CATALOG_URL);
   const [courses, subjects] = await Promise.all([
     request(`${cdn}courses.json`),
     request(`${cdn}allSubjects.json`),
@@ -66,7 +68,7 @@ export async function calculate(
   values: Grades,
   target?: string | number | null,
 ): Promise<Calculation> {
-  const api = `${import.meta.env.VITE_API_URL.replace(/\/+$/, "")}/`;
+  const api = normalizeBase(import.meta.env.VITE_API_URL);
   const data = payload(subject, values, target);
   const result = await request(
     api + (target == null ? "calculate-mean" : "grade-optmizer"),
