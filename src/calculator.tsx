@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Calculator, Target } from "lucide-react";
 import { calculate, type Calculation } from "./api.ts";
-import type { Slot, Subject } from "./grades.ts";
-import { emptySubject, useDashboard } from "./state.tsx";
+import { hasGrade, type Slot, type Subject } from "./grades.ts";
+import { emptySubjectData, useDashboard } from "./state.tsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,7 +17,7 @@ export { formatMean };
 
 export function CalculatorPanel({ subject }: { subject: Subject }) {
   const { state, dispatch } = useDashboard();
-  const subjectData = state.data.subjects[subject.code] ?? emptySubject;
+  const subjectData = state.data.subjects[subject.code] ?? emptySubjectData;
   const { grades, revision } = subjectData;
   const [mode, setMode] = useState("mean");
   const [target, setTarget] = useState("6");
@@ -26,7 +26,7 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
   const [busy, setBusy] = useState(false);
   const goal = mode === "goal";
   const slots = [...subject.exams, ...subject.assignments];
-  const filled = slots.filter((g) => (grades[g.name] ?? "") !== "").length;
+  const filled = slots.filter((g) => hasGrade(grades, g.name)).length;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +62,7 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="font-semibold">{title}</h3>
           <span className="text-sm text-muted-foreground">
-            {Math.round(weight > 1 ? weight : weight * 100)}% da média
+            {Math.round(weight * 100)}% da média
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -120,16 +120,8 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
             </TabsTrigger>
           </TabsList>
           <TabsContent value={mode} className="space-y-5 pt-3">
-            {group(
-              "Provas",
-              subject.exams,
-              subject.examWeight ?? subject.exam_weight ?? 0,
-            )}
-            {group(
-              "Trabalhos",
-              subject.assignments,
-              subject.assignmentWeight ?? subject.assignment_weight ?? 0,
-            )}
+            {group("Provas", subject.exams, subject.examWeight)}
+            {group("Trabalhos", subject.assignments, subject.assignmentWeight)}
             {goal && (
               <label
                 htmlFor="target"

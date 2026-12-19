@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { catalog, payload, type Grades, type Subject } from "./grades.ts";
+import {
+  catalog,
+  hasGrade,
+  payload,
+  type Grades,
+  type Subject,
+} from "./grades.ts";
 
 const cdn = "https://d3c1aqxshha6rg.cloudfront.net/";
 const api =
@@ -52,11 +58,11 @@ export async function load() {
 const scoreSchema = z.array(z.object({ valor: z.number() }));
 const targetSchema = z.object({
   notas: z.object({ provas: scoreSchema, trabalhos: scoreSchema }),
-  status: z.union([z.string(), z.number()]).optional(),
+  status: z.union([z.string(), z.number()]).nullish(),
 });
 export type Calculation =
   | { media: number }
-  | { suggestions: [string, number][]; status?: string | number };
+  | { suggestions: [string, number][]; status?: string | number | null };
 
 export async function calculate(
   subject: Subject,
@@ -74,11 +80,9 @@ export async function calculate(
   } else {
     const parsed = targetSchema.safeParse(result);
     if (parsed.success) {
-      const examGaps = subject.exams.filter(
-        (g) => (values[g.name] ?? "") === "",
-      );
+      const examGaps = subject.exams.filter((g) => !hasGrade(values, g.name));
       const assignmentGaps = subject.assignments.filter(
-        (g) => (values[g.name] ?? "") === "",
+        (g) => !hasGrade(values, g.name),
       );
       const { notas, status } = parsed.data;
       if (

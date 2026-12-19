@@ -30,7 +30,7 @@ type State = {
   completed: Record<string, number>;
 };
 type Action =
-  | { type: "context"; course: string; year: number; selected: string[] }
+  | { type: "context"; course: string; year: number }
   | { type: "add"; codes: string[] }
   | { type: "remove"; code: string }
   | { type: "grade"; code: string; name: string; value: string }
@@ -42,7 +42,7 @@ type Action =
       epoch: number;
       request: number;
     }
-  | { type: "reset"; data: Persisted };
+  | { type: "reset" };
 
 export function yearsFor(catalog: Catalog, course: string) {
   return [
@@ -53,16 +53,12 @@ export function yearsFor(catalog: Catalog, course: string) {
     ),
   ].sort((a, b) => a - b);
 }
-export function defaultSelection(
-  catalog: Catalog,
-  course: string,
-  year: number,
-) {
+function defaultSelection(catalog: Catalog, course: string, year: number) {
   return catalog.list
     .filter((s) => s.courses[course] === year)
     .map((s) => s.code);
 }
-export function initialData(catalog: Catalog): Persisted {
+function initialData(catalog: Catalog): Persisted {
   const course = Object.keys(catalog.names)[0] ?? "";
   const year = yearsFor(catalog, course)[0] ?? 0;
   return {
@@ -99,13 +95,13 @@ function restore(catalog: Catalog): State {
   }
   return { data, epoch: 0, persist: false, completed: {} };
 }
-export const emptySubject = { grades: {}, revision: 0 };
-function reducer(state: State, action: Action): State {
+export const emptySubjectData = { grades: {}, revision: 0 };
+function reducer(state: State, action: Action, catalog: Catalog): State {
   const { data } = state;
   switch (action.type) {
     case "reset":
       return {
-        data: action.data,
+        data: initialData(catalog),
         epoch: state.epoch + 1,
         persist: false,
         completed: {},
@@ -118,7 +114,7 @@ function reducer(state: State, action: Action): State {
           ...data,
           course: action.course,
           year: action.year,
-          selected: action.selected,
+          selected: defaultSelection(catalog, action.course, action.year),
         },
       };
     case "add":
@@ -140,7 +136,7 @@ function reducer(state: State, action: Action): State {
         },
       };
     case "grade": {
-      const subject = data.subjects[action.code] ?? emptySubject;
+      const subjectData = data.subjects[action.code] ?? emptySubjectData;
       return {
         ...state,
         persist: true,
@@ -149,9 +145,9 @@ function reducer(state: State, action: Action): State {
           subjects: {
             ...data.subjects,
             [action.code]: {
-              ...subject,
-              grades: { ...subject.grades, [action.name]: action.value },
-              revision: subject.revision + 1,
+              ...subjectData,
+              grades: { ...subjectData.grades, [action.name]: action.value },
+              revision: subjectData.revision + 1,
             },
           },
         },
@@ -163,7 +159,7 @@ function reducer(state: State, action: Action): State {
         action.request <= (state.completed[action.code] ?? 0)
       )
         return state;
-      const subject = data.subjects[action.code] ?? emptySubject;
+      const subjectData = data.subjects[action.code] ?? emptySubjectData;
       return {
         ...state,
         persist: true,
@@ -173,7 +169,7 @@ function reducer(state: State, action: Action): State {
           subjects: {
             ...data.subjects,
             [action.code]: {
-              ...subject,
+              ...subjectData,
               mean: { value: action.value, revision: action.revision },
             },
           },
@@ -194,7 +190,11 @@ export function StateProvider({
   catalog: Catalog;
   children: ReactNode;
 }) {
-  const [state, dispatch] = useReducer(reducer, catalog, restore);
+  const [state, dispatch] = useReducer(
+    (state: State, action: Action) => reducer(state, action, catalog),
+    catalog,
+    restore,
+  );
   useLayoutEffect(() => {
     try {
       if (state.persist)

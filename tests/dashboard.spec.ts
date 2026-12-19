@@ -48,6 +48,14 @@ test("personaliza matérias e restaura seleção ao reabrir", async ({ page }) =
   await expect(
     page.getByRole("button", { name: /PRO Programação/ }),
   ).toHaveCount(0);
+  await page.getByLabel("Ano").selectOption("2");
+  await page.getByLabel("Ano").selectOption("1");
+  await expect(
+    page.getByRole("button", { name: /PRO Programação/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /ECO Economia/ })).toHaveCount(
+    0,
+  );
 });
 
 test("restaura contexto, recarrega padrão e compartilha nota zero entre cursos", async ({
@@ -56,11 +64,24 @@ test("restaura contexto, recarrega padrão e compartilha nota zero entre cursos"
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("spinbutton", { name: "P1" }).fill("0");
   await page.getByRole("button", { name: "Fechar" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: /MAT Matemática/ }).click();
+  await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("0");
+  await page.route("**/calculate-mean", (route) => {
+    expect(route.request().postData()).toContain('"valor":0.0');
+    return route.fulfill({ json: { media: 0 } });
+  });
+  await page.getByRole("button", { name: "Calcular média" }).click();
+  await expect(page.getByRole("status")).toContainText("0,00");
+  await page.getByRole("button", { name: "Fechar" }).click();
   await page.getByLabel("Curso").selectOption("ADM");
   await page.getByLabel("Ano").selectOption("2");
   await page.reload();
   await expect(page.getByLabel("Curso")).toHaveValue("ADM");
   await expect(page.getByLabel("Ano")).toHaveValue("2");
+  await expect(
+    page.getByRole("button", { name: /MAT Matemática/ }),
+  ).toContainText("0,00");
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("0");
   await page.getByRole("button", { name: "Fechar" }).click();
@@ -160,6 +181,11 @@ test("associa respostas atrasadas à matéria e ignora resposta após redefiniç
     page.getByRole("button", { name: /PRO Programação/ }),
   ).toContainText("—");
 
+  await page.getByLabel("Curso").selectOption("ADM");
+  await page.getByLabel("Ano").selectOption("2");
+  await page.getByRole("button", { name: "Adicionar matérias" }).click();
+  await page.getByRole("checkbox", { name: /Economia/ }).check();
+  await page.getByRole("button", { name: "Adicionar 1 matéria" }).click();
   received = false;
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await page.getByRole("button", { name: "Calcular média" }).click();
@@ -179,6 +205,14 @@ test("associa respostas atrasadas à matéria e ignora resposta após redefiniç
     page.getByRole("button", { name: /MAT Matemática/ }),
   ).toContainText("—");
   await page.reload();
+  await expect(page.getByLabel("Curso")).toHaveValue("CIC");
+  await expect(page.getByLabel("Ano")).toHaveValue("1");
+  await expect(
+    page.getByRole("button", { name: /PRO Programação/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /ECO Economia/ })).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: /MAT Matemática/ }).click();
   await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("");
 });

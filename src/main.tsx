@@ -13,13 +13,7 @@ import "@fontsource-variable/geist";
 import "./style.css";
 import { load } from "./api.ts";
 import type { Catalog, Subject } from "./grades.ts";
-import {
-  defaultSelection,
-  initialData,
-  StateProvider,
-  useDashboard,
-  yearsFor,
-} from "./state.tsx";
+import { StateProvider, useDashboard, yearsFor } from "./state.tsx";
 import { CalculatorPanel, formatMean } from "./calculator.tsx";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -57,7 +51,7 @@ const normalize = (text: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-function Header({ catalog }: { catalog?: Catalog }) {
+function Header({ showReset = false }: { showReset?: boolean }) {
   return (
     <header className="border-b bg-card">
       <div className="shell header-inner">
@@ -69,13 +63,13 @@ function Header({ catalog }: { catalog?: Catalog }) {
         </span>
         <div className="institution">
           <span>Instituto Mauá de Tecnologia</span>
-          {catalog && <ResetButton catalog={catalog} />}
+          {showReset && <ResetButton />}
         </div>
       </div>
     </header>
   );
 }
-function ResetButton({ catalog }: { catalog: Catalog }) {
+function ResetButton() {
   const { dispatch } = useDashboard();
   return (
     <AlertDialog>
@@ -100,11 +94,7 @@ function ResetButton({ catalog }: { catalog: Catalog }) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() =>
-              dispatch({ type: "reset", data: initialData(catalog) })
-            }
-          >
+          <AlertDialogAction onClick={() => dispatch({ type: "reset" })}>
             Redefinir
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -263,12 +253,11 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
       type: "context",
       course,
       year,
-      selected: defaultSelection(catalog, course, year),
     });
   }
   return (
     <>
-      <Header catalog={catalog} />
+      <Header showReset />
       <main className="shell main-content">
         <div className="intro">
           <h1>Calculadora de notas</h1>
@@ -319,9 +308,6 @@ function Dashboard({ catalog }: { catalog: Catalog }) {
               <h2>
                 Minhas matérias <span className="count">{subjects.length}</span>
               </h2>
-              <p className="text-sm text-muted-foreground">
-                Selecione uma matéria para calcular.
-              </p>
             </div>
             <AddSubjects catalog={catalog} />
           </div>

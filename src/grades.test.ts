@@ -45,3 +45,38 @@ test("meta distingue zero de campo vazio", () => {
   assert.deepEqual(body.provas_que_tenho, [{ peso: 1, valor: 0 }]);
   assert.equal(body.media_desejada, 6);
 });
+
+test("catálogo normaliza pesos numéricos e avaliações nulas", () => {
+  const { list } = catalog(names, {
+    MAT: {
+      name: "Matemática",
+      examWeight: "60",
+      assignmentWeight: null,
+      assignment_weight: "0.4",
+      exams: null,
+      assignments: null,
+      courses: null,
+    },
+  });
+  assert.deepEqual(payload(list[0], {}), {
+    peso_prova: 0.6,
+    peso_trabalho: 0.4,
+    provas_que_tenho: [],
+    trabalhos_que_tenho: [],
+  });
+});
+
+test("catálogo une vínculos de matérias com código repetido", () => {
+  const { list } = catalog(names, [
+    { code: "MAT", ...subject },
+    { code: "MAT", ...subject, courses: { ADM: 1 } },
+  ]);
+  assert.equal(list.length, 1);
+  assert.deepEqual(list[0].courses, { CIC: 2, ADM: 1 });
+});
+
+test("catálogo rejeita pesos inválidos", () => {
+  assert.throws(() =>
+    catalog(names, { MAT: { ...subject, exam_weight: "inválido" } }),
+  );
+});
