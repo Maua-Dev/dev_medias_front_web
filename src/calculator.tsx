@@ -47,6 +47,8 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
     error || (!goal && !busy ? state.meanErrors[subject.code] : undefined);
   const slots = [...subject.exams, ...subject.assignments];
   const filled = slots.filter((g) => hasGrade(grades, g.name)).length;
+  const suggestions =
+    result && "suggestions" in result ? new Map(result.suggestions) : undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,31 +79,41 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {slots.map((slot) => (
-            <label
-              key={slot.name}
-              htmlFor={`grade-${slot.name}`}
-              className="grid gap-1.5 text-sm font-medium"
-            >
-              {slot.name}
-              <Input
-                className="h-11 border-border bg-card text-base"
-                id={`grade-${slot.name}`}
-                type="number"
-                min="0"
-                max="10"
-                step="any"
-                inputMode="decimal"
-                placeholder="—"
-                value={grades[slot.name] ?? ""}
-                onChange={(event) => {
-                  updateGrade(subject, slot.name, event.target.value);
-                  setResult(undefined);
-                  setError("");
-                }}
-              />
-            </label>
-          ))}
+          {slots.map((slot) => {
+            const suggestion = suggestions?.get(slot.name);
+            const preview =
+              suggestion === undefined ? undefined : formatMean(suggestion);
+            return (
+              <label
+                key={slot.name}
+                htmlFor={`grade-${slot.name}`}
+                className="grid gap-1.5 text-sm font-medium"
+              >
+                {slot.name}
+                <Input
+                  className={`h-11 border-border bg-card text-base ${preview === undefined ? "" : "border-dashed border-muted-foreground bg-accent/40 placeholder:italic"}`}
+                  id={`grade-${slot.name}`}
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="any"
+                  inputMode="decimal"
+                  placeholder={preview ?? "—"}
+                  aria-description={
+                    preview === undefined
+                      ? undefined
+                      : `Nota sugerida: ${preview}`
+                  }
+                  value={grades[slot.name] ?? ""}
+                  onChange={(event) => {
+                    updateGrade(subject, slot.name, event.target.value);
+                    setResult(undefined);
+                    setError("");
+                  }}
+                />
+              </label>
+            );
+          })}
         </div>
       </section>
     );
@@ -161,7 +173,9 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
               {!slots.length
                 ? "Sem avaliações cadastradas."
                 : goal
-                  ? "Deixe em branco as notas que deseja descobrir."
+                  ? suggestions
+                    ? "Campos tracejados mostram as notas sugeridas."
+                    : "Deixe em branco as notas que deseja descobrir."
                   : "Notas de 0 a 10. Campos vazios contam como zero. A média é atualizada automaticamente."}
             </p>
             <Button
@@ -205,22 +219,6 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
                 {result.suggestions.length === 1 ? "avaliação" : "avaliações"}
               </span>
             </div>
-            <details open={result.suggestions.length <= 5}>
-              <summary className="cursor-pointer text-sm font-medium">
-                Ver detalhes
-              </summary>
-              <div className="mt-3 grid gap-2.5">
-                {result.suggestions.map(([name, value]) => (
-                  <p
-                    key={name}
-                    className="flex items-center justify-between gap-3 text-sm"
-                  >
-                    <span>{name}</span>
-                    <strong className="mean-number">{formatMean(value)}</strong>
-                  </p>
-                ))}
-              </div>
-            </details>
             <Button
               type="button"
               className="h-11 w-full"

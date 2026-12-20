@@ -302,11 +302,13 @@ test("calcula notas necessárias e mantém cards utilizáveis no celular", async
   await page.setViewportSize({ width: 320, height: 480 });
   await page.getByRole("tab", { name: "Quanto preciso?" }).click();
   await page.getByRole("button", { name: "Calcular notas" }).click();
-  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+  await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveAttribute(
+    "placeholder",
     "6,00",
   );
+  await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("");
   await expect(
-    page.getByRole("dialog").getByRole("status").getByText("6,00"),
+    page.getByRole("button", { name: "Preencher notas sugeridas" }),
   ).toBeInViewport();
   await expect(page.getByRole("button", { name: "Fechar" })).toBeInViewport();
   await page.getByRole("button", { name: "Fechar" }).click();
@@ -360,7 +362,12 @@ test("aplica notas sugeridas com precisão, preserva zero e recalcula média", a
   requests.length = 0;
   await page.getByRole("tab", { name: "Quanto preciso?" }).click();
   await page.getByRole("button", { name: "Calcular notas" }).click();
-  await expect(page.getByText("8,12")).toBeVisible();
+  await expect(page.getByRole("spinbutton", { name: "P2" })).toHaveAttribute(
+    "placeholder",
+    "8,12",
+  );
+  await expect(page.getByRole("spinbutton", { name: "P2" })).toHaveValue("");
+  await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("0");
   await page.getByRole("button", { name: "Preencher notas sugeridas" }).click();
   await expect(page.getByRole("tab", { name: "Minha média" })).toHaveAttribute(
     "aria-selected",
@@ -391,7 +398,7 @@ test("aplica notas sugeridas com precisão, preserva zero e recalcula média", a
   );
 });
 
-test("recolhe detalhes quando há mais de cinco notas sugeridas", async ({
+test("exibe muitas notas sugeridas nos campos vazios sem duplicar a lista", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -427,17 +434,16 @@ test("recolhe detalhes quando há mais de cinco notas sugeridas", async ({
   await page.getByRole("button", { name: "Calcular notas" }).click();
   const status = page.getByRole("dialog").getByRole("status");
   await expect(status.getByText("6 avaliações")).toBeVisible();
-  await expect(status.getByText("6,00").first()).not.toBeVisible();
+  await expect(page.getByPlaceholder("6,00")).toHaveCount(6);
   await expect(
     page.getByRole("button", { name: "Preencher notas sugeridas" }),
   ).toBeInViewport();
-  await status.getByText("Ver detalhes").click();
-  await expect(status.getByText("6,00").first()).toBeVisible();
-  await status.getByText("Ver detalhes").click();
+  await expect(status.getByText("6,00")).toHaveCount(0);
   await page.getByRole("spinbutton", { name: "P1" }).fill("6");
+  await expect(page.getByPlaceholder("6,00")).toHaveCount(0);
   await page.getByRole("button", { name: "Calcular notas" }).click();
   await expect(status.getByText("5 avaliações")).toBeVisible();
-  await expect(status.getByText("6,00").first()).toBeVisible();
+  await expect(page.getByPlaceholder("6,00")).toHaveCount(5);
 });
 
 test("reordena matérias pelo teclado e restaura ordem personalizada", async ({
