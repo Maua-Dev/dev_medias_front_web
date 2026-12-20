@@ -9,3 +9,4 @@ test-results/
 .hallmark/
 !.env.example
 cdk.out/
+.DS_Store
