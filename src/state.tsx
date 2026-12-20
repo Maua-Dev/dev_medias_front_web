@@ -40,10 +40,9 @@ type Action =
   | { type: "remove"; code: string }
   | { type: "reorder"; codes: string[] }
   | {
-      type: "grade";
+      type: "grades";
       code: string;
-      name: string;
-      value: string;
+      grades: Grades;
       pending: boolean;
     }
   | { type: "meanStarted"; code: string }
@@ -170,7 +169,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
         persist: true,
         data: { ...data, selected: action.codes, customOrder: true },
       };
-    case "grade": {
+    case "grades": {
       const subjectData = data.subjects[action.code] ?? emptySubjectData;
       return {
         ...state,
@@ -183,7 +182,7 @@ function reducer(state: State, action: Action, catalog: Catalog): State {
             ...data.subjects,
             [action.code]: {
               ...subjectData,
-              grades: { ...subjectData.grades, [action.name]: action.value },
+              grades: { ...subjectData.grades, ...action.grades },
               revision: subjectData.revision + 1,
             },
           },
@@ -240,6 +239,7 @@ const StateContext = createContext<{
   state: State;
   dispatch: Dispatch<Action>;
   updateGrade: (subject: Subject, name: string, value: string) => void;
+  updateGrades: (subject: Subject, grades: Grades) => void;
   calculateMean: (subject: Subject) => Promise<Calculation>;
 } | null>(null);
 export function StateProvider({
@@ -325,9 +325,9 @@ export function StateProvider({
     return promise;
   }
 
-  function updateGrade(subject: Subject, name: string, value: string) {
+  function updateGrades(subject: Subject, updates: Grades) {
     const previous = state.data.subjects[subject.code] ?? emptySubjectData;
-    const grades = { ...previous.grades, [name]: value };
+    const grades = { ...previous.grades, ...updates };
     const revision = previous.revision + 1;
     clearScheduledMean(subject.code);
     const assessments = [...subject.exams, ...subject.assignments];
@@ -342,7 +342,7 @@ export function StateProvider({
           Number(grades[name]) < 0 ||
           Number(grades[name]) > 10,
       );
-    dispatch({ type: "grade", code: subject.code, name, value, pending });
+    dispatch({ type: "grades", code: subject.code, grades: updates, pending });
     if (!pending) return;
     timers.current.set(
       subject.code,
@@ -352,6 +352,10 @@ export function StateProvider({
         });
       }, 600),
     );
+  }
+
+  function updateGrade(subject: Subject, name: string, value: string) {
+    updateGrades(subject, { [name]: value });
   }
 
   function calculateMean(subject: Subject) {
@@ -370,7 +374,7 @@ export function StateProvider({
   }, [state]);
   return (
     <StateContext.Provider
-      value={{ state, dispatch, updateGrade, calculateMean }}
+      value={{ state, dispatch, updateGrade, updateGrades, calculateMean }}
     >
       {children}
     </StateContext.Provider>

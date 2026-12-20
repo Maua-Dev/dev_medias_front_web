@@ -24,7 +24,7 @@ export function MeanSpinner() {
 }
 
 export function CalculatorPanel({ subject }: { subject: Subject }) {
-  const { state, updateGrade, calculateMean } = useDashboard();
+  const { state, updateGrade, updateGrades, calculateMean } = useDashboard();
   const subjectData = state.data.subjects[subject.code] ?? emptySubjectData;
   const { grades, revision } = subjectData;
   const [mode, setMode] = useState("mean");
@@ -198,16 +198,48 @@ export function CalculatorPanel({ subject }: { subject: Subject }) {
         )}
         {result && "suggestions" in result && (
           <div className="result-panel">
-            <strong className="text-sm">Notas sugeridas</strong>
-            {result.suggestions.map(([name, value]) => (
-              <p
-                key={name}
-                className="flex items-center justify-between gap-3 text-sm"
-              >
-                <span>{name}</span>
-                <strong className="mean-number">{formatMean(value)}</strong>
-              </p>
-            ))}
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <strong className="text-sm">Notas sugeridas</strong>
+              <span className="text-xs text-muted-foreground">
+                {result.suggestions.length}{" "}
+                {result.suggestions.length === 1 ? "avaliação" : "avaliações"}
+              </span>
+            </div>
+            <details open={result.suggestions.length <= 5}>
+              <summary className="cursor-pointer text-sm font-medium">
+                Ver detalhes
+              </summary>
+              <div className="mt-3 grid gap-2.5">
+                {result.suggestions.map(([name, value]) => (
+                  <p
+                    key={name}
+                    className="flex items-center justify-between gap-3 text-sm"
+                  >
+                    <span>{name}</span>
+                    <strong className="mean-number">{formatMean(value)}</strong>
+                  </p>
+                ))}
+              </div>
+            </details>
+            <Button
+              type="button"
+              className="h-11 w-full"
+              onClick={() => {
+                updateGrades(
+                  subject,
+                  Object.fromEntries(
+                    result.suggestions
+                      .filter(([name]) => !hasGrade(grades, name))
+                      .map(([name, value]) => [name, String(value)]),
+                  ),
+                );
+                setMode("mean");
+                setResult(undefined);
+                setError("");
+              }}
+            >
+              Preencher notas sugeridas
+            </Button>
           </div>
         )}
       </div>

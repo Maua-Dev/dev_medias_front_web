@@ -14,4 +14,6 @@ Calculadora de notas e médias das matérias dos cursos do Instituto Mauá de Te
 
 **Nota**: Valor atribuído a uma avaliação de uma matéria.
 
+**Nota sugerida**: Valor calculado para uma avaliação sem **nota** informada, visando atingir a média desejada. Ao ser aplicada, passa a ser uma **nota**.
+
 **Média calculada**: Resultado do cálculo da média de uma matéria com base nas notas informadas.

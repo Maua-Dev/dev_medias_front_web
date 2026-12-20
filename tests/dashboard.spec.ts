@@ -315,6 +315,131 @@ test("calcula notas necessárias e mantém cards utilizáveis no celular", async
   ).toContainText("—");
 });
 
+test("aplica notas sugeridas com precisão, preserva zero e recalcula média", async ({
+  page,
+}) => {
+  await page.route(catalogSubjectsUrl, (route) =>
+    route.fulfill({
+      json: {
+        ...subjects,
+        MAT: {
+          ...subjects.MAT,
+          exams: ["P1", "P2", "P3"].map((name) => ({ name, weight: 1 })),
+        },
+      },
+    }),
+  );
+  await page.route(optimizerUrl, (route) =>
+    route.fulfill({
+      json: {
+        notas: {
+          provas: [{ valor: 8.12345 }, { valor: 9.87655 }],
+          trabalhos: [],
+        },
+      },
+    }),
+  );
+  const requests: number[][] = [];
+  await page.route(meanUrl, (route) => {
+    const values: number[] = route
+      .request()
+      .postDataJSON()
+      .provas_que_tenho.map(({ valor }: { valor: number }) => valor);
+    requests.push(values);
+    return route.fulfill({
+      json: { media: values.reduce((sum, value) => sum + value, 0) / 3 },
+    });
+  });
+  await page.reload();
+  const card = page.getByRole("button", { name: /MAT Matemática/ });
+  await card.click();
+  await page.getByRole("spinbutton", { name: "P1" }).fill("0");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "0,00",
+  );
+  requests.length = 0;
+  await page.getByRole("tab", { name: "Quanto preciso?" }).click();
+  await page.getByRole("button", { name: "Calcular notas" }).click();
+  await expect(page.getByText("8,12")).toBeVisible();
+  await page.getByRole("button", { name: "Preencher notas sugeridas" }).click();
+  await expect(page.getByRole("tab", { name: "Minha média" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("spinbutton", { name: "P1" })).toHaveValue("0");
+  await expect(page.getByRole("spinbutton", { name: "P2" })).toHaveValue(
+    "8.12345",
+  );
+  await expect(page.getByRole("spinbutton", { name: "P3" })).toHaveValue(
+    "9.87655",
+  );
+  await expect.poll(() => requests).toEqual([[0, 8.12345, 9.87655]]);
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "6,00",
+  );
+  await page.reload();
+  await card.click();
+  await expect(page.getByRole("spinbutton", { name: "P2" })).toHaveValue(
+    "8.12345",
+  );
+  await expect(page.getByRole("spinbutton", { name: "P3" })).toHaveValue(
+    "9.87655",
+  );
+  await page.getByRole("spinbutton", { name: "P2" }).fill("5.12345");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "5,00",
+  );
+});
+
+test("recolhe detalhes quando há mais de cinco notas sugeridas", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route(catalogSubjectsUrl, (route) =>
+    route.fulfill({
+      json: {
+        ...subjects,
+        MAT: {
+          ...subjects.MAT,
+          exams: ["P1", "P2", "P3", "P4", "P5", "P6"].map((name) => ({
+            name,
+            weight: 1,
+          })),
+        },
+      },
+    }),
+  );
+  await page.route(meanUrl, (route) => route.fulfill({ json: { media: 1 } }));
+  await page.route(optimizerUrl, (route) => {
+    const count = route.request().postDataJSON().provas_que_quero.length;
+    return route.fulfill({
+      json: {
+        notas: {
+          provas: Array.from({ length: count }, () => ({ valor: 6 })),
+          trabalhos: [],
+        },
+      },
+    });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /MAT Matemática/ }).click();
+  await page.getByRole("tab", { name: "Quanto preciso?" }).click();
+  await page.getByRole("button", { name: "Calcular notas" }).click();
+  const status = page.getByRole("dialog").getByRole("status");
+  await expect(status.getByText("6 avaliações")).toBeVisible();
+  await expect(status.getByText("6,00").first()).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Preencher notas sugeridas" }),
+  ).toBeInViewport();
+  await status.getByText("Ver detalhes").click();
+  await expect(status.getByText("6,00").first()).toBeVisible();
+  await status.getByText("Ver detalhes").click();
+  await page.getByRole("spinbutton", { name: "P1" }).fill("6");
+  await page.getByRole("button", { name: "Calcular notas" }).click();
+  await expect(status.getByText("5 avaliações")).toBeVisible();
+  await expect(status.getByText("6,00").first()).toBeVisible();
+});
+
 test("reordena matérias pelo teclado e restaura ordem personalizada", async ({
   page,
 }) => {
